@@ -37,10 +37,20 @@ class AiGateway:
         )
 
     def _cagri_yap(self, fn, deneme_kaldi: int = MAX_DENEME):
-        """Gecici hatalarda yeniden dener; kalici hatada yukari firlatir."""
+        """Gecici hatalarda yeniden dener; kalici hatada hemen firlatir.
+
+        Retry MANTIGI:
+        - 503/504 (yogunluk) ve ag hatalari gecicidir -> yeniden dene.
+        - 429 (kota dolu) ve diger 4xx hatalar KALICIDIR -> retry etmek
+          durumu kotulestirir (kotayi daha hizli tuketir) -> hemen firlat.
+        """
         try:
             return fn()
         except Exception as e:
+            kod = getattr(e, "code", None)
+            # 4xx hatalar (ozellikle 429) tekrar denenmez
+            if kod is not None and 400 <= kod < 500:
+                raise
             # Son deneme de basarisizsa hatayi oldugu gibi ilet
             if deneme_kaldi <= 1:
                 raise

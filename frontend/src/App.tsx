@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import ItirazSohbeti from "./components/ItirazSohbeti";
 import "./App.css";
 
 /** Backend'den donen odev ozeti */
@@ -20,6 +21,7 @@ type YuklemeSonuc = {
 
 /** Tek sorunun degerlendirmesi */
 type SoruDegerlendirme = {
+  question_id: number;
   soru_no: number;
   puan: number;
   max_puan: number;
@@ -52,6 +54,7 @@ export default function App() {
     null,
   );
   const [degerlendirmeHata, setDegerlendirmeHata] = useState("");
+  const [itirazAcik, setItirazAcik] = useState<number | null>(null);
 
   // Sayfa acilinca odev listesini backend'den cek
   useEffect(() => {
@@ -124,6 +127,19 @@ export default function App() {
       setDegerlendirmeHata("Sunucuya ulasilamadi.");
     } finally {
       setDegerlendiriliyor(false);
+    }
+  }
+
+  /** Itiraz puani degistirdiyse guncel sonucu yeniden cek */
+  async function sonucuYenile() {
+    if (!sonuc) return;
+    try {
+      const cevap = await fetch(`/api/submissions/${sonuc.id}/result`);
+      if (cevap.ok) {
+        setDegerlendirme(await cevap.json());
+      }
+    } catch {
+      /* sonuc guncellenemedi -- kullanici sayfayi yenileyebilir */
     }
   }
 
@@ -226,11 +242,14 @@ export default function App() {
               📊 Toplam Puan: {degerlendirme.toplam_puan} / {toplamMaxPuan}
             </h2>
             {degerlendirme.sorular.map((s) => (
-              <div key={s.soru_no} className="soru-karti">
+              <div key={s.question_id} className="soru-karti">
                 <div className="soru-baslik">
                   <span>Soru {s.soru_no}</span>
                   <span className="puan">
                     {s.puan} / {s.max_puan}
+                    {s.itiraz_durumu === "ogretmene_yonlendirildi" &&
+                      " · öğretmen onayında"}
+                    {s.itiraz_durumu === "kapandi" && " · itiraz kapandı"}
                   </span>
                 </div>
                 <p className="geri-bildirim">💬 {s.geri_bildirim}</p>
@@ -238,6 +257,23 @@ export default function App() {
                   <p className="dogru">✅ {s.dogru_kisimlar}</p>
                 )}
                 {s.hatalar && <p className="yanlis">❌ {s.hatalar}</p>}
+                <button
+                  type="button"
+                  className="itiraz-btn"
+                  onClick={() =>
+                    setItirazAcik(itirazAcik === s.question_id ? null : s.question_id)
+                  }
+                >
+                  {itirazAcik === s.question_id ? "Kapat" : "💬 Itiraz Et"}
+                </button>
+                {itirazAcik === s.question_id && (
+                  <ItirazSohbeti
+                    submissionId={degerlendirme.submission_id}
+                    questionId={s.question_id}
+                    soruNo={s.soru_no}
+                    onPuanGuncellendi={sonucuYenile}
+                  />
+                )}
               </div>
             ))}
           </div>

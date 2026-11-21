@@ -204,6 +204,7 @@ class EvaluationService:
         soru_map = {s.sira: s for s in sorular}
         soru_sonuclari = [
             SoruDegerlendirmeOut(
+                question_id=soru_map[s["soru_no"]].id,
                 soru_no=s["soru_no"],
                 puan=s["puan"],
                 max_puan=soru_map[s["soru_no"]].max_puan,

@@ -4,10 +4,12 @@ Router is mantigi bilmez: servisi kurar, calistirir, hatayi HTTP
 durum koduna cevirir.
 """
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.schemas.evaluation import DegerlendirmeSonucOut
+from app.models import Evaluation, Submission
+from app.schemas.evaluation import DegerlendirmeSonucOut, SoruDegerlendirmeOut
 from app.services.ai_gateway import AiGateway
 from app.services.evaluation_service import (
     EvaluationService,
@@ -34,3 +36,46 @@ def degerlendir(submission_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail=str(e))
     except MetinYokHatasi as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get(
+    "/submissions/{submission_id}/result",
+    response_model=DegerlendirmeSonucOut,
+)
+def sonucu_getir(submission_id: int, db: Session = Depends(get_db)):
+    """Teslimin GUNCEL degerlendirme sonucunu dondurur.
+
+    Itiraz sonrasi puan degisebilecegi icin arayuzun guncel sonucu
+    cekebilecegi bir okuma ucu gereklidir.
+    """
+    teslim = db.get(Submission, submission_id)
+    if teslim is None:
+        raise HTTPException(status_code=404, detail="Teslim bulunamadi.")
+    if teslim.durum != "degerlendirildi":
+        raise HTTPException(status_code=409, detail="Teslim henuz degerlendirilmedi.")
+
+    degerlendirmeler = db.scalars(
+        select(Evaluation).where(Evaluation.submission_id == submission_id)
+    ).all()
+
+    soru_sonuclari = [
+        SoruDegerlendirmeOut(
+            question_id=d.question_id,
+            soru_no=d.question.sira,
+            puan=d.puan,
+            max_puan=d.question.max_puan,
+            dogru_kisimlar=d.dogru_kisimlar,
+            hatalar=d.hatalar,
+            geri_bildirim=d.geri_bildirim,
+            itiraz_durumu=d.itiraz_durumu,
+        )
+        for d in degerlendirmeler
+    ]
+    soru_sonuclari.sort(key=lambda s: s.soru_no)
+
+    return DegerlendirmeSonucOut(
+        submission_id=teslim.id,
+        durum=teslim.durum,
+        toplam_puan=teslim.toplam_puan or 0,
+        sorular=soru_sonuclari,
+    )

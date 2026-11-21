@@ -61,6 +61,7 @@ class SoruDegerlendirmeOut(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+    question_id: int
     soru_no: int
     puan: float
     max_puan: float

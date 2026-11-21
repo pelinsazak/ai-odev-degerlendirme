@@ -129,3 +129,36 @@ def test_ayni_teslim_iki_kez_degerlendirilemez(client, ornek_odev, monkeypatch):
 def test_olmayan_teslim_404_doner(client):
     cevap = client.post("/submissions/99999/evaluate")
     assert cevap.status_code == 404
+
+
+def test_sonuc_getir_gercek_veriyi_dondurur(client, ornek_odev, monkeypatch):
+    teslim_id = teslim_olustur(client, ornek_odev)
+
+    sahte = FakeGateway(
+        {
+            "degerlendirmeler": [
+                {
+                    "soru_no": 1,
+                    "puan": 7,
+                    "dogru_kisimlar": "D",
+                    "hatalar": "H",
+                    "geri_bildirim": "G",
+                }
+            ]
+        }
+    )
+    monkeypatch.setattr("app.routers.evaluations.AiGateway", lambda: sahte)
+    assert client.post(f"/submissions/{teslim_id}/evaluate").status_code == 200
+
+    cevap = client.get(f"/submissions/{teslim_id}/result")
+    assert cevap.status_code == 200
+    govde = cevap.json()
+    assert govde["toplam_puan"] == 7
+    assert govde["sorular"][0]["soru_no"] == 1
+    assert govde["sorular"][0]["puan"] == 7
+
+
+def test_sonuc_getir_degerlendirilmemis_teslimde_409(client, ornek_odev):
+    teslim_id = teslim_olustur(client, ornek_odev)
+    cevap = client.get(f"/submissions/{teslim_id}/result")
+    assert cevap.status_code == 409
