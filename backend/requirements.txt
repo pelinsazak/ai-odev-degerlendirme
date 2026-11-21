@@ -1,0 +1,10 @@
+# Çalışma zamanı bağımlılıkları
+fastapi
+uvicorn[standard]
+sqlalchemy
+pydantic
+pydantic-settings
+python-multipart
+google-genai
+pymupdf
+python-docx
