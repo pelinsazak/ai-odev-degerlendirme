@@ -18,6 +18,25 @@ type YuklemeSonuc = {
   cikarilan_metin: string | null;
 };
 
+/** Tek sorunun degerlendirmesi */
+type SoruDegerlendirme = {
+  soru_no: number;
+  puan: number;
+  max_puan: number;
+  dogru_kisimlar: string | null;
+  hatalar: string | null;
+  geri_bildirim: string | null;
+  itiraz_durumu: string;
+};
+
+/** Tum odev icin degerlendirme sonucu */
+type DegerlendirmeSonuc = {
+  submission_id: number;
+  durum: string;
+  toplam_puan: number;
+  sorular: SoruDegerlendirme[];
+};
+
 export default function App() {
   const [odevler, setOdevler] = useState<Odev[]>([]);
   const [ad, setAd] = useState("");
@@ -28,6 +47,11 @@ export default function App() {
   const [sonuc, setSonuc] = useState<YuklemeSonuc | null>(null);
   const [hata, setHata] = useState("");
   const [yukleniyor, setYukleniyor] = useState(false);
+  const [degerlendiriliyor, setDegerlendiriliyor] = useState(false);
+  const [degerlendirme, setDegerlendirme] = useState<DegerlendirmeSonuc | null>(
+    null,
+  );
+  const [degerlendirmeHata, setDegerlendirmeHata] = useState("");
 
   // Sayfa acilinca odev listesini backend'den cek
   useEffect(() => {
@@ -41,6 +65,8 @@ export default function App() {
     e.preventDefault();
     setHata("");
     setSonuc(null);
+    setDegerlendirme(null);
+    setDegerlendirmeHata("");
 
     if (!odevId || !dosya) {
       setHata("Lutfen bir odev secin ve dosya yukleyin.");
@@ -75,6 +101,35 @@ export default function App() {
       setYukleniyor(false);
     }
   }
+
+  async function degerlendir() {
+    if (!sonuc) return;
+    setDegerlendiriliyor(true);
+    setDegerlendirmeHata("");
+    setDegerlendirme(null);
+
+    try {
+      const cevap = await fetch(`/api/submissions/${sonuc.id}/evaluate`, {
+        method: "POST",
+      });
+
+      if (!cevap.ok) {
+        const govde = await cevap.json();
+        setDegerlendirmeHata(govde.detail ?? "Degerlendirme basarisiz oldu.");
+        return;
+      }
+
+      setDegerlendirme(await cevap.json());
+    } catch {
+      setDegerlendirmeHata("Sunucuya ulasilamadi.");
+    } finally {
+      setDegerlendiriliyor(false);
+    }
+  }
+
+  const toplamMaxPuan = degerlendirme
+    ? degerlendirme.sorular.reduce((t, s) => t + s.max_puan, 0)
+    : 0;
 
   return (
     <div className="sayfa">
@@ -148,11 +203,43 @@ export default function App() {
 
         {sonuc && (
           <div className="uyari basari">
-            ✅ Odev alindi! (ID: {sonuc.id}) Durum: <b>{sonuc.durum}</b>
-            <details>
-              <summary>Dosyadan cikarilan metin</summary>
-              <pre>{sonuc.cikarilan_metin}</pre>
-            </details>
+            ✅ Odev alindi! (ID: {sonuc.id})
+            <button
+              type="button"
+              className="ikincil"
+              onClick={degerlendir}
+              disabled={degerlendiriliyor}
+            >
+              {degerlendiriliyor
+                ? "Yapay zeka degerlendiriyor..."
+                : "🤖 Yapay Zeka ile Degerlendir"}
+            </button>
+            {degerlendirmeHata && (
+              <div className="uyari hata">⚠️ {degerlendirmeHata}</div>
+            )}
+          </div>
+        )}
+
+        {degerlendirme && (
+          <div className="degerlendirme">
+            <h2>
+              📊 Toplam Puan: {degerlendirme.toplam_puan} / {toplamMaxPuan}
+            </h2>
+            {degerlendirme.sorular.map((s) => (
+              <div key={s.soru_no} className="soru-karti">
+                <div className="soru-baslik">
+                  <span>Soru {s.soru_no}</span>
+                  <span className="puan">
+                    {s.puan} / {s.max_puan}
+                  </span>
+                </div>
+                <p className="geri-bildirim">💬 {s.geri_bildirim}</p>
+                {s.dogru_kisimlar && (
+                  <p className="dogru">✅ {s.dogru_kisimlar}</p>
+                )}
+                {s.hatalar && <p className="yanlis">❌ {s.hatalar}</p>}
+              </div>
+            ))}
           </div>
         )}
       </form>

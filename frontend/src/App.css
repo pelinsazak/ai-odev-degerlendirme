@@ -71,6 +71,52 @@ button:disabled {
   cursor: not-allowed;
 }
 
+button.ikincil {
+  margin-top: 0.5rem;
+  background: #059669;
+}
+
+.degerlendirme h2 {
+  font-size: 1.1rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.soru-karti {
+  border: 1px solid #e2e2e2;
+  border-radius: 8px;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.75rem;
+  background: #fafafa;
+}
+
+.soru-baslik {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+
+.soru-baslik .puan {
+  color: #2563eb;
+}
+
+.soru-karti p {
+  margin: 0.25rem 0;
+  font-size: 0.9rem;
+}
+
+.geri-bildirim {
+  color: #1e293b;
+}
+
+.dogru {
+  color: #166534;
+}
+
+.yanlis {
+  color: #991b1b;
+}
+
 .uyari {
   padding: 0.75rem 1rem;
   border-radius: 8px;
