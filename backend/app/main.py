@@ -14,7 +14,7 @@ from app import models  # noqa: F401  (modelleri metadata'ya kaydeder)
 from app.core.config import settings
 from app.db.base import Base
 from app.db.session import engine
-from app.routers import assignments, submissions
+from app.routers import assignments, evaluations, submissions
 
 
 @asynccontextmanager
@@ -33,6 +33,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.include_router(submissions.router)
 app.include_router(assignments.router)
+app.include_router(evaluations.router)
 
 
 @app.get("/health")
