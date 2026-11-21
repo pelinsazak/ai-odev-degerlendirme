@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.0-flash"
 
+    # Yuklenen dosyalarin kaydedilecegi klasor
+    upload_dir: str = "uploads"
+
     # Itiraz guvenlik kurallari (bkz. docs/tasarim.md bolum 3.4)
     max_itiraz_turu: int = 2
     puan_farki_esigi_orani: float = 0.40  # max puanin %40'i
