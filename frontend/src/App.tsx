@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import HocaPaneli from "./components/HocaPaneli";
 import ItirazSohbeti from "./components/ItirazSohbeti";
 import "./App.css";
 
@@ -55,6 +56,7 @@ export default function App() {
   );
   const [degerlendirmeHata, setDegerlendirmeHata] = useState("");
   const [itirazAcik, setItirazAcik] = useState<number | null>(null);
+  const [sekme, setSekme] = useState<"ogrenci" | "hoca">("ogrenci");
 
   // Sayfa acilinca odev listesini backend'den cek
   useEffect(() => {
@@ -148,13 +150,33 @@ export default function App() {
     : 0;
 
   return (
-    <div className="sayfa">
+    <div className={sekme === "hoca" ? "sayfa genis" : "sayfa"}>
       <header className="baslik">
         <h1>🎓 AI Odev Degerlendirme Sistemi</h1>
         <p>Odevinizi yukleyin; yapay zeka soru soru degerlendirsin.</p>
       </header>
 
-      <form className="kart" onSubmit={formuGonder}>
+      <nav className="sekmeler">
+        <button
+          type="button"
+          className={sekme === "ogrenci" ? "aktif" : ""}
+          onClick={() => setSekme("ogrenci")}
+        >
+          🎒 Ogrenci
+        </button>
+        <button
+          type="button"
+          className={sekme === "hoca" ? "aktif" : ""}
+          onClick={() => setSekme("hoca")}
+        >
+          🧑‍🏫 Hoca Paneli
+        </button>
+      </nav>
+
+      {sekme === "hoca" ? (
+        <HocaPaneli />
+      ) : (
+        <form className="kart" onSubmit={formuGonder}>
         <div className="satir">
           <label>
             Ad
@@ -279,6 +301,7 @@ export default function App() {
           </div>
         )}
       </form>
+      )}
     </div>
   );
 }

@@ -5,6 +5,172 @@
   font-family: system-ui, sans-serif;
 }
 
+.sayfa.genis {
+  max-width: 1080px;
+}
+
+/* --- sekme gezinmesi ----------------------------------------------------- */
+
+.sekmeler {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.sekmeler button {
+  background: #e2e8f0;
+  color: #334155;
+  flex: 1;
+}
+
+.sekmeler button.aktif {
+  background: #2563eb;
+  color: #fff;
+}
+
+/* --- hoca paneli --------------------------------------------------------- */
+
+.panel-baslik {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.panel-baslik h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.odev-formu {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border-top: 1px dashed #ddd;
+  padding-top: 1rem;
+}
+
+.soru-formu {
+  border: 1px solid #e2e2e2;
+  border-radius: 8px;
+  padding: 0.75rem;
+  background: #fafafa;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.soru-formu-baslik {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+textarea {
+  padding: 0.5rem;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 3.5rem;
+}
+
+.dar {
+  flex: 0 0 90px;
+}
+
+button.kucuk {
+  padding: 0.35rem 0.7rem;
+  font-size: 0.8rem;
+  background: #64748b;
+}
+
+.indirme-satiri {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+
+.indirme-btn {
+  padding: 0.5rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #fff;
+  background: #059669;
+  border-radius: 8px;
+  text-decoration: none;
+}
+
+.tablo-kapsayici {
+  overflow-x: auto;
+  margin-top: 0.75rem;
+}
+
+.puan-tablosu {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.puan-tablosu th,
+.puan-tablosu td {
+  border: 1px solid #e2e2e2;
+  padding: 0.45rem 0.6rem;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.puan-tablosu th {
+  background: #f1f5f9;
+}
+
+.puan-tablosu td.kucuk-metin,
+.kucuk-metin {
+  white-space: normal;
+  font-size: 0.75rem;
+  color: #475569;
+}
+
+.kalın {
+  font-weight: 700;
+}
+
+.rozet {
+  display: inline-block;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.rozet.yesil {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.rozet.gri {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.rozet.mor {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+
+.soluk {
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.itiraz-gecmisi h3 {
+  font-size: 1rem;
+  margin: 1rem 0 0;
+}
+
 .baslik {
   text-align: center;
   margin-bottom: 1.5rem;

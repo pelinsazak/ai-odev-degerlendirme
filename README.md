@@ -61,9 +61,10 @@ npm run dev
 ## Proje Durumu
 
 - [x] Proje iskeleti ve tasarım belgesi
-- [ ] Veritabanı modelleri
-- [ ] Dosya yükleme + metin çıkarma
-- [ ] Gemini değerlendirme motoru
-- [ ] İtiraz chatbotu
-- [ ] Hoca paneli
+- [x] Veritabanı modelleri
+- [x] Dosya yükleme + metin çıkarma (PDF, DOCX, TXT)
+- [x] Gemini değerlendirme motoru (structured output)
+- [x] İtiraz chatbotu + güvenlik katmanları
+- [x] Hoca paneli (puan tablosu, itiraz geçmişi, CSV/Excel dışa aktarma)
 - [ ] El yazısı (OCR) desteği
+- [ ] Uçtan uca testler + demo dokümantasyonu
