@@ -6,9 +6,14 @@ Calistirma (backend klasorunden):
 Ogrenci formunu hemen denemek icin ornek hoca + odev + 3 soru ekler.
 Veritabani doluysa hicbir sey yapmaz (tekrar calistirmak guvenlidir).
 """
+from app.core.security import sifre_hashle
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.models import Assignment, Question, Teacher
+
+# Gelistirme hesabinin giris bilgileri (demo icin bilinen sifre)
+SEED_HOCA_EMAIL = "ayse.yilmaz@universite.edu.tr"
+SEED_HOCA_SIFRE = "sifre123"
 
 
 def seed() -> None:
@@ -21,9 +26,9 @@ def seed() -> None:
 
         hoca = Teacher(
             ad_soyad="Dr. Ayse Yilmaz",
-            email="ayse.yilmaz@universite.edu.tr",
-            # NOT: Gercek sifre hash'i Hafta 2'de kimlik dogrulama ile eklenecek.
-            password_hash="ornek-hash",
+            email=SEED_HOCA_EMAIL,
+            # Sifre duz metin saklanmaz: PBKDF2 ile tuzlanip hash'lenir.
+            password_hash=sifre_hashle(SEED_HOCA_SIFRE),
         )
         db.add(hoca)
         db.flush()

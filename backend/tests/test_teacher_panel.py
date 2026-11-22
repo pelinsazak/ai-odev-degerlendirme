@@ -1,7 +1,8 @@
 """Hoca paneli uclarinin testleri.
 
+Tum uclar korumalidir (JWT); testler giris yapip token kullanir.
 Kapsanan senaryolar:
-1. Hoca listesi
+1. Token'siz erisim -> 401
 2. Teslim listesi: degerlendirilmis + degerlendirilmemis durumlar
 3. Itiraz gecmisi (denetim izi)
 4. CSV ve XLSX disa aktarim + gecersiz format
@@ -54,33 +55,51 @@ def degerlendir(client, teslim_id: int, monkeypatch, puan: int = 8) -> None:
     assert cevap.status_code == 200
 
 
-# --- hoca listesi ----------------------------------------------------------
+def submissions_url(ornek_odev) -> str:
+    return f"/teacher/assignments/{ornek_odev['assignment_id']}/submissions"
 
 
-def test_hocalar_listelenir(client, ornek_odev):
-    cevap = client.get("/teacher/teachers")
-    assert cevap.status_code == 200
+# --- koruma (401) ----------------------------------------------------------
 
-    hocalar = cevap.json()
-    assert len(hocalar) == 1
-    assert hocalar[0]["ad_soyad"] == "Test Hoca"
-    assert hocalar[0]["email"] == "hoca@test.edu.tr"
+
+def test_token_siz_erisim_401_doner(client, ornek_odev):
+    assert client.get(submissions_url(ornek_odev)).status_code == 401
+    assert (
+        client.get(
+            f"/teacher/assignments/{ornek_odev['assignment_id']}/itiraz-gecmisi"
+        ).status_code
+        == 401
+    )
+    assert (
+        client.get(
+            f"/teacher/assignments/{ornek_odev['assignment_id']}/export?format=csv"
+        ).status_code
+        == 401
+    )
+
+
+def test_gecersiz_token_401_doner(client, ornek_odev):
+    cevap = client.get(
+        submissions_url(ornek_odev),
+        headers={"Authorization": "Bearer uydurma-bir-token"},
+    )
+    assert cevap.status_code == 401
 
 
 # --- teslim listesi --------------------------------------------------------
 
 
-def test_bos_teslim_listesi_doner(client, ornek_odev):
-    cevap = client.get(f"/teacher/assignments/{ornek_odev['assignment_id']}/submissions")
+def test_bos_teslim_listesi_doner(client, ornek_odev, hoca_headers):
+    cevap = client.get(submissions_url(ornek_odev), headers=hoca_headers)
     assert cevap.status_code == 200
     assert cevap.json() == []
 
 
-def test_teslimler_puanlarla_listelenir(client, ornek_odev, monkeypatch):
+def test_teslimler_puanlarla_listelenir(client, ornek_odev, monkeypatch, hoca_headers):
     teslim_id = teslim_olustur(client, ornek_odev)
     degerlendir(client, teslim_id, monkeypatch, puan=8)
 
-    cevap = client.get(f"/teacher/assignments/{ornek_odev['assignment_id']}/submissions")
+    cevap = client.get(submissions_url(ornek_odev), headers=hoca_headers)
     assert cevap.status_code == 200
 
     teslimler = cevap.json()
@@ -98,10 +117,10 @@ def test_teslimler_puanlarla_listelenir(client, ornek_odev, monkeypatch):
     assert t["sorular"][0]["itiraz_durumu"] == "acik"
 
 
-def test_degerlendirilmemis_teslim_puansiz_listelenir(client, ornek_odev):
+def test_degerlendirilmemis_teslim_puansiz_listelenir(client, ornek_odev, hoca_headers):
     teslim_olustur(client, ornek_odev)
 
-    cevap = client.get(f"/teacher/assignments/{ornek_odev['assignment_id']}/submissions")
+    cevap = client.get(submissions_url(ornek_odev), headers=hoca_headers)
     assert cevap.status_code == 200
 
     t = cevap.json()[0]
@@ -111,11 +130,11 @@ def test_degerlendirilmemis_teslim_puansiz_listelenir(client, ornek_odev):
     assert t["sorular"][0]["itiraz_durumu"] == ""
 
 
-def test_en_yeni_teslim_ustte_listelenir(client, ornek_odev):
+def test_en_yeni_teslim_ustte_listelenir(client, ornek_odev, hoca_headers):
     ilk = teslim_olustur(client, ornek_odev)
     ikinci = teslim_olustur(client, ornek_odev)
 
-    cevap = client.get(f"/teacher/assignments/{ornek_odev['assignment_id']}/submissions")
+    cevap = client.get(submissions_url(ornek_odev), headers=hoca_headers)
     ids = [t["id"] for t in cevap.json()]
     assert ids == [ikinci, ilk]
 
@@ -123,7 +142,9 @@ def test_en_yeni_teslim_ustte_listelenir(client, ornek_odev):
 # --- itiraz gecmisi --------------------------------------------------------
 
 
-def test_itiraz_gecmisi_denetim_izini_dondurur(client, ornek_odev, monkeypatch):
+def test_itiraz_gecmisi_denetim_izini_dondurur(
+    client, ornek_odev, monkeypatch, hoca_headers
+):
     teslim_id = teslim_olustur(client, ornek_odev)
     degerlendir(client, teslim_id, monkeypatch, puan=6)
 
@@ -144,7 +165,8 @@ def test_itiraz_gecmisi_denetim_izini_dondurur(client, ornek_odev, monkeypatch):
     assert itiraz.status_code == 200
 
     cevap = client.get(
-        f"/teacher/assignments/{ornek_odev['assignment_id']}/itiraz-gecmisi"
+        f"/teacher/assignments/{ornek_odev['assignment_id']}/itiraz-gecmisi",
+        headers=hoca_headers,
     )
     assert cevap.status_code == 200
 
@@ -171,12 +193,13 @@ def test_itiraz_gecmisi_denetim_izini_dondurur(client, ornek_odev, monkeypatch):
 # --- disa aktarim ----------------------------------------------------------
 
 
-def test_csv_export_indirilebilir(client, ornek_odev, monkeypatch):
+def test_csv_export_indirilebilir(client, ornek_odev, monkeypatch, hoca_headers):
     teslim_id = teslim_olustur(client, ornek_odev)
     degerlendir(client, teslim_id, monkeypatch, puan=8)
 
     cevap = client.get(
-        f"/teacher/assignments/{ornek_odev['assignment_id']}/export?format=csv"
+        f"/teacher/assignments/{ornek_odev['assignment_id']}/export?format=csv",
+        headers=hoca_headers,
     )
     assert cevap.status_code == 200
     assert "text/csv" in cevap.headers["content-type"]
@@ -191,14 +214,15 @@ def test_csv_export_indirilebilir(client, ornek_odev, monkeypatch):
     assert "Pelin" in metin
 
 
-def test_xlsx_export_indirilebilir(client, ornek_odev, monkeypatch):
+def test_xlsx_export_indirilebilir(client, ornek_odev, monkeypatch, hoca_headers):
     from openpyxl import load_workbook
 
     teslim_id = teslim_olustur(client, ornek_odev)
     degerlendir(client, teslim_id, monkeypatch, puan=8)
 
     cevap = client.get(
-        f"/teacher/assignments/{ornek_odev['assignment_id']}/export?format=xlsx"
+        f"/teacher/assignments/{ornek_odev['assignment_id']}/export?format=xlsx",
+        headers=hoca_headers,
     )
     assert cevap.status_code == 200
     assert "spreadsheetml" in cevap.headers["content-type"]
@@ -212,9 +236,10 @@ def test_xlsx_export_indirilebilir(client, ornek_odev, monkeypatch):
     assert sayfa["E2"].value == 8  # Soru 1 Puan
 
 
-def test_export_gecersiz_format_reddedilir(client, ornek_odev):
+def test_export_gecersiz_format_reddedilir(client, ornek_odev, hoca_headers):
     cevap = client.get(
-        f"/teacher/assignments/{ornek_odev['assignment_id']}/export?format=pdf"
+        f"/teacher/assignments/{ornek_odev['assignment_id']}/export?format=pdf",
+        headers=hoca_headers,
     )
     assert cevap.status_code == 422
 
@@ -222,11 +247,20 @@ def test_export_gecersiz_format_reddedilir(client, ornek_odev):
 # --- hata durumlari --------------------------------------------------------
 
 
-def test_olmayan_odev_404_doner(client):
-    assert client.get("/teacher/assignments/99999/submissions").status_code == 404
+def test_olmayan_odev_404_doner(client, ornek_odev, hoca_headers):
     assert (
-        client.get("/teacher/assignments/99999/itiraz-gecmisi").status_code == 404
+        client.get("/teacher/assignments/99999/submissions", headers=hoca_headers).status_code
+        == 404
     )
     assert (
-        client.get("/teacher/assignments/99999/export?format=csv").status_code == 404
+        client.get(
+            "/teacher/assignments/99999/itiraz-gecmisi", headers=hoca_headers
+        ).status_code
+        == 404
+    )
+    assert (
+        client.get(
+            "/teacher/assignments/99999/export?format=csv", headers=hoca_headers
+        ).status_code
+        == 404
     )

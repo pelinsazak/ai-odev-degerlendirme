@@ -1,11 +1,11 @@
 """Hoca paneli uclari.
 
-Router'in sorumlulugu (SOLID - S): HTTP istegini al, dogrula, servis
-katmanina devret, sonucu HTTP cevabi olarak don. Is kurallari ve veri
-birlestirme TeacherService'te yasar.
+TUM uclar giris yapmis hocaya ozeldir: get_current_hoca bagimliligi
+olmadan hicbiri cagrilamaz (401). Router'in sorumlulugu (SOLID - S):
+HTTP istegini al, dogrula, servis katmanina devret, sonucu HTTP
+cevabi olarak don. Is kurallari ve veri birlestirme TeacherService'te.
 
 Uclar:
-  GET /teacher/teachers                                  : odev olusturma formu icin hoca listesi
   GET /teacher/assignments/{id}/submissions              : tum teslimler + puanlar
   GET /teacher/assignments/{id}/itiraz-gecmisi           : denetim izi (not_gecmisi)
   GET /teacher/assignments/{id}/export?format=csv|xlsx   : puan tablosu disa aktarim
@@ -14,28 +14,26 @@ import csv
 import io
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.security import get_current_hoca
 from app.db.session import get_db
 from app.models import Teacher
-from app.schemas.teacher import HocaOut, ItirazKaydiOut, TeslimOzetOut
+from app.schemas.teacher import ItirazKaydiOut, TeslimOzetOut
 from app.services.teacher_service import OdevBulunamadiHatasi, TeacherService
 
 router = APIRouter(prefix="/teacher", tags=["teacher"])
-
-
-@router.get("/teachers", response_model=list[HocaOut])
-def hocalari_listele(db: Session = Depends(get_db)):
-    """Sistemdeki tum hocalari dondurur (panel odev olusturma formu icin)."""
-    return list(db.scalars(select(Teacher).order_by(Teacher.id)))
 
 
 @router.get(
     "/assignments/{assignment_id}/submissions",
     response_model=list[TeslimOzetOut],
 )
-def teslimleri_listele(assignment_id: int, db: Session = Depends(get_db)):
+def teslimleri_listele(
+    assignment_id: int,
+    hoca: Teacher = Depends(get_current_hoca),
+    db: Session = Depends(get_db),
+):
     """Odevin tum teslimlerini soru soru puanlariyla dondurur."""
     servis = TeacherService(db)
     try:
@@ -48,7 +46,11 @@ def teslimleri_listele(assignment_id: int, db: Session = Depends(get_db)):
     "/assignments/{assignment_id}/itiraz-gecmisi",
     response_model=list[ItirazKaydiOut],
 )
-def itiraz_gecmisi(assignment_id: int, db: Session = Depends(get_db)):
+def itiraz_gecmisi(
+    assignment_id: int,
+    hoca: Teacher = Depends(get_current_hoca),
+    db: Session = Depends(get_db),
+):
     """Odevdeki tum itiraz/denetim kayitlarini dondurur."""
     servis = TeacherService(db)
     try:
@@ -61,6 +63,7 @@ def itiraz_gecmisi(assignment_id: int, db: Session = Depends(get_db)):
 def puanlari_disa_aktar(
     assignment_id: int,
     dosya_formati: str = Query("csv", pattern="^(csv|xlsx)$", alias="format"),
+    hoca: Teacher = Depends(get_current_hoca),
     db: Session = Depends(get_db),
 ):
     """Odev puan tablosunu CSV veya Excel dosyasi olarak indirir."""

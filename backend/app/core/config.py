@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     max_itiraz_turu: int = 2
     puan_farki_esigi_orani: float = 0.40  # max puanin %40'i
 
+    # Oturum (JWT) ayarlari
+    # Not: Gercek uretimde jwt_secret MUTLAKA .env'den guclu bir degerle
+    # gelmeli; bu varsayilan yalnizca yerel gelistirme icindir.
+    jwt_secret: str = "gelistirme-gizli-anahtari-degistir"
+    jwt_sure_dakika: int = 720  # 12 saat
+
 
 # Tek ornek: uygulamanin her yerinden `settings` olarak erisilir.
 settings = Settings()

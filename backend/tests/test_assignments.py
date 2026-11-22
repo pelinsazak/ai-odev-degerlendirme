@@ -1,6 +1,10 @@
-"""Odev uclari testleri."""
+"""Odev uclari testleri.
+
+POST /assignments artik korumalidir: token'siz 401, token'la 201.
+teacher_id gonderilmez; oturumdaki hocanin id'si kullanilir.
+"""
 from app.db.session import SessionLocal
-from app.models import Question, Teacher
+from app.models import Assignment, Question, Teacher
 
 
 def test_bos_liste_doner(client):
@@ -18,17 +22,13 @@ def test_odevler_listelenir(client, ornek_odev):
     assert odevler[0]["baslik"] == "Test Odevi"
 
 
-def test_hoca_odev_olusturur(client, ornek_odev):
-    # ornek_odev fixture'i bir hoca olusturdu; id'sini al
-    with SessionLocal() as db:
-        hoca_id = db.query(Teacher).first().id
-
+def test_hoca_odev_olusturur(client, ornek_odev, hoca_headers):
     cevap = client.post(
         "/assignments",
+        headers=hoca_headers,
         json={
             "baslik": "Matematik Odev 2",
             "aciklama": "Ilk iki soru zorunlu.",
-            "teacher_id": hoca_id,
             "sorular": [
                 {
                     "soru_metni": "Turev nedir?",
@@ -58,26 +58,46 @@ def test_hoca_odev_olusturur(client, ornek_odev):
         assert db.query(Question).count() == 3  # 1 fixture + 2 yeni
 
 
-def test_bos_soru_listesi_reddedilir(client, ornek_odev):
-    with SessionLocal() as db:
-        hoca_id = db.query(Teacher).first().id
-
+def test_odev_oturumdaki_hocaya_baglanir(client, ornek_odev, hoca_headers):
+    """Odev, token sahibi hocanin adina kaydedilir (teacher_id body'den gelmez)."""
     cevap = client.post(
         "/assignments",
-        json={"baslik": "Gecersiz Odev", "teacher_id": hoca_id, "sorular": []},
+        headers=hoca_headers,
+        json={
+            "baslik": "Oturum Testi",
+            "sorular": [
+                {
+                    "soru_metni": "Soru metni burada.",
+                    "cevap_anahtari": "Cevap anahtari.",
+                    "rubrik": "Rubrik kriteri.",
+                    "max_puan": 10,
+                }
+            ],
+        },
+    )
+    assert cevap.status_code == 201
+
+    with SessionLocal() as db:
+        odev = db.query(Assignment).filter_by(baslik="Oturum Testi").one()
+        hoca = db.get(Teacher, odev.teacher_id)
+        assert hoca.email == "hoca@test.edu.tr"
+
+
+def test_bos_soru_listesi_reddedilir(client, ornek_odev, hoca_headers):
+    cevap = client.post(
+        "/assignments",
+        headers=hoca_headers,
+        json={"baslik": "Gecersiz Odev", "sorular": []},
     )
     assert cevap.status_code == 422
 
 
-def test_negatif_max_puan_reddedilir(client, ornek_odev):
-    with SessionLocal() as db:
-        hoca_id = db.query(Teacher).first().id
-
+def test_negatif_max_puan_reddedilir(client, ornek_odev, hoca_headers):
     cevap = client.post(
         "/assignments",
+        headers=hoca_headers,
         json={
             "baslik": "Gecersiz Odev",
-            "teacher_id": hoca_id,
             "sorular": [
                 {
                     "soru_metni": "Soru?",
@@ -91,12 +111,11 @@ def test_negatif_max_puan_reddedilir(client, ornek_odev):
     assert cevap.status_code == 422
 
 
-def test_olmayan_hoca_404_doner(client):
+def test_token_siz_odev_olusturulamaz(client, ornek_odev):
     cevap = client.post(
         "/assignments",
         json={
-            "baslik": "Odev",
-            "teacher_id": 99999,
+            "baslik": "Izinsiz Odev",
             "sorular": [
                 {
                     "soru_metni": "Soru?",
@@ -107,4 +126,4 @@ def test_olmayan_hoca_404_doner(client):
             ],
         },
     )
-    assert cevap.status_code == 404
+    assert cevap.status_code == 401

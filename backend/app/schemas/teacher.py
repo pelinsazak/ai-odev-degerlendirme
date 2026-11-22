@@ -52,13 +52,3 @@ class ItirazKaydiOut(BaseModel):
     gerekce: str | None = None
     ogrenci_argumani: str | None = None
     olusturulma_zamani: datetime
-
-
-class HocaOut(BaseModel):
-    """Hoca paneli odev olusturma formu icin hoca listesi satiri."""
-
-    model_config = {"from_attributes": True}
-
-    id: int
-    ad_soyad: str
-    email: str

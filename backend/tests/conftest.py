@@ -31,10 +31,15 @@ os.environ["UPLOAD_DIR"] = "uploads/test_uploads"
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
+from app.core.security import sifre_hashle  # noqa: E402
 from app.db.base import Base  # noqa: E402
 from app.db.session import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Assignment, Question, Teacher  # noqa: E402
+
+# Fixture hocasinin giris bilgileri (testlerin ortak kullandigi hesap)
+TEST_HOCA_EMAIL = "hoca@test.edu.tr"
+TEST_HOCA_SIFRE = "test-sifre"
 
 
 @pytest.fixture(autouse=True)
@@ -58,8 +63,8 @@ def ornek_odev():
     with SessionLocal() as db:
         hoca = Teacher(
             ad_soyad="Test Hoca",
-            email="hoca@test.edu.tr",
-            password_hash="test-hash",
+            email=TEST_HOCA_EMAIL,
+            password_hash=sifre_hashle(TEST_HOCA_SIFRE),
         )
         db.add(hoca)
         db.flush()
@@ -80,3 +85,19 @@ def ornek_odev():
         db.commit()
 
         return {"assignment_id": odev.id, "question_id": soru.id}
+
+
+@pytest.fixture
+def hoca_token(client, ornek_odev) -> str:
+    """Fixture hocasi ile giris yapar ve JWT token'i dondurur."""
+    cevap = client.post(
+        "/auth/login", json={"email": TEST_HOCA_EMAIL, "sifre": TEST_HOCA_SIFRE}
+    )
+    assert cevap.status_code == 200
+    return cevap.json()["access_token"]
+
+
+@pytest.fixture
+def hoca_headers(hoca_token) -> dict:
+    """Korumali uclar icin hazir Authorization basligi."""
+    return {"Authorization": f"Bearer {hoca_token}"}

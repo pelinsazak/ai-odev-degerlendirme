@@ -27,14 +27,15 @@ class SoruCreate(BaseModel):
 
 
 class AssignmentCreate(BaseModel):
-    """Hocanin olusturdugu odev + sorulari."""
+    """Hocanin olusturdugu odev + sorulari.
+
+    Not: teacher_id gonderilmez; hoca oturumdan (JWT) gelir. Boylece
+    hicbir istemci baska bir hocanin adina odev olusturamaz.
+    """
 
     baslik: str = Field(min_length=3, max_length=200)
     aciklama: str | None = None
     sorular: list[SoruCreate] = Field(min_length=1, max_length=50)
-    # TODO (Hafta 3): teacher_id kimlik dogrulamadan gelecek;
-    # su an gelistirme icin acik alinir.
-    teacher_id: int
 
 
 class SoruOut(BaseModel):

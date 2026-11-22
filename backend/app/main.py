@@ -14,7 +14,7 @@ from app import models  # noqa: F401  (modelleri metadata'ya kaydeder)
 from app.core.config import settings
 from app.db.base import Base
 from app.db.session import engine
-from app.routers import appeals, assignments, evaluations, submissions, teacher
+from app.routers import appeals, assignments, auth, evaluations, submissions, teacher
 
 
 @asynccontextmanager
@@ -36,6 +36,7 @@ app.include_router(assignments.router)
 app.include_router(evaluations.router)
 app.include_router(appeals.router)
 app.include_router(teacher.router)
+app.include_router(auth.router)
 
 
 @app.get("/health")
