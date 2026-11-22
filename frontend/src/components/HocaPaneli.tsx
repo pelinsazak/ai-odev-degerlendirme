@@ -496,9 +496,13 @@ export default function HocaPaneli() {
                         </span>
                       </td>
                       <td>
-                        {k.eski_puan === null
-                          ? `→ ${k.yeni_puan}`
-                          : `${k.eski_puan} → ${k.yeni_puan}`}
+                        {k.yeni_puan === null
+                          ? k.eski_puan === null
+                            ? "—"
+                            : `${k.eski_puan} (korundu)`
+                          : k.eski_puan === null
+                            ? `→ ${k.yeni_puan}`
+                            : `${k.eski_puan} → ${k.yeni_puan}`}
                       </td>
                       <td className="kucuk-metin">
                         {k.ogrenci_argumani && (
