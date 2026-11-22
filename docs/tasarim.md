@@ -123,8 +123,37 @@ CREATE TABLE not_gecmisi (
 
 ---
 
-## 4. Haftalık Plan (4 hafta)
+## 4. Kimlik Doğrulama ve Yetkilendirme
 
+### 4.1 Ayrım Prensibi
+
+| Taraf | Erişim modeli | Gerekçe |
+|-------|---------------|---------|
+| Öğrenci | Açık (hesap yok) | Tasarım: ad/soyad/numara ile yükler; itiraz güvenliği zaten mimari katmanda (3.1) |
+| Hoca | Korumalı (JWT oturum) | Puanlar, denetim izi ve ödev tanımları öğrenciden gizli |
+
+### 4.2 Oturum Mekanizması
+
+- `POST /auth/login` → e-posta + şifre doğrulanır, imzalı JWT (HS256, süre sınırlı) döner.
+- Şifreler **asla düz metin saklanmaz**: PBKDF2-HMAC-SHA256 + rastgele tuz.
+- Hatalı girişlerde "e-posta mı şifre mi yanlış" **ayırt edilmez** (hesap keşfi saldırısı önlenir).
+- `get_current_hoca` bağımlılığı: `/teacher/*` uçları ve `POST /assignments`
+  token'sız çağrılırsa 401 döner; `teacher_id` istemciden **alınmaz**, oturumdan gelir.
+- Frontend: token `localStorage`'da; korumalı istekler otomatik `Authorization`
+  başlığı taşır; panel token yoksa giriş ekranını gösterir.
+
+### 4.3 Uç Güvenlik Haritası
+
+| Uç | Erişim |
+|----|--------|
+| `GET /assignments`, `POST /submissions`, `*/evaluate`, `*/appeals`, `*/result` | Açık (öğrenci tarafı) |
+| `POST /assignments` | Hoca (JWT) |
+| `GET /teacher/...` (teslimler, itiraz geçmişi, export) | Hoca (JWT) |
+| `POST /auth/login`, `GET /auth/me` | Açık (girişin kendisi) |
+
+---
+
+## 5. Haftalık Plan (4 hafta)
 | Hafta | Odak |
 |-------|------|
 | 1 | İskelet, veritabanı, dosya yükleme + metin çıkarma, öğrenci formu |
@@ -134,7 +163,7 @@ CREATE TABLE not_gecmisi (
 
 ---
 
-## 5. Kritik Başarı Noktaları
+## 6. Kritik Başarı Noktaları
 
 1. **Structured output şart** — LLM'den düz metin alıp parse etme; JSON şema kullan.
 2. **Rubrik kalitesi** — Hoca "anahtar kavramlar + kısmi puan kuralları"

@@ -15,6 +15,8 @@ itiraz haklıysa notu **rubrik temelli olarak güncelleyen** ve sonuçları
 - 🛡️ Güvenlik katmanları: prompt injection savunması, puan üst sınırı,
   itiraz tur limiti, belirsiz itirazların öğretmene yönlendirilmesi,
   `not_gecmisi` denetim izi
+- 🔐 Hoca girişi (JWT): panel ve ödev oluşturma yalnızca giriş yapan hocaya açık;
+  şifreler PBKDF2 ile hash'li saklanır
 - 🧑‍🏫 Hoca paneli: ödev + cevap anahtarı + rubrik tanımlama,
   tüm puanları görme, Excel/CSV dışa aktarma, itiraz geçmişi
 
