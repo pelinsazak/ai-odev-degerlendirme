@@ -23,6 +23,14 @@ MAX_DENEME = 3
 ILK_BEKLEME_SANIYE = 3
 
 
+class AiServisiHatasi(Exception):
+    """Tum yeniden denemeler sonrasinda AI servisi yanit veremedi.
+
+    Router'lar bu hatayi yakalar ve kullaniciya "gecici yogunluk, sonra
+    tekrar deneyin" anlaminda 503 dondurur. Ham hata detayi loglara gider.
+    """
+
+
 class AiGateway:
     """Gemini'ye metin ve JSON semali istekler gonderen kapis."""
 
@@ -72,7 +80,12 @@ class AiGateway:
             )
             return yanit.text
 
-        return self._cagri_yap(fn)
+        try:
+            return self._cagri_yap(fn)
+        except AiServisiHatasi:
+            raise
+        except Exception as e:
+            raise AiServisiHatasi("Yapay zeka servisine ulasilamadi.") from e
 
     def json_uret(
         self, system_instruction: str, icerik: str, sema: dict
@@ -96,4 +109,9 @@ class AiGateway:
             )
             return json.loads(yanit.text)
 
-        return self._cagri_yap(fn)
+        try:
+            return self._cagri_yap(fn)
+        except AiServisiHatasi:
+            raise
+        except Exception as e:
+            raise AiServisiHatasi("Yapay zeka servisine ulasilamadi.") from e

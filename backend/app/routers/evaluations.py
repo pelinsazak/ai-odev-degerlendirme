@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.models import Evaluation, Submission
 from app.schemas.evaluation import DegerlendirmeSonucOut, SoruDegerlendirmeOut
-from app.services.ai_gateway import AiGateway
+from app.services.ai_gateway import AiGateway, AiServisiHatasi
 from app.services.evaluation_service import (
     EvaluationService,
     MetinYokHatasi,
@@ -36,6 +36,15 @@ def degerlendir(submission_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=409, detail=str(e))
     except MetinYokHatasi as e:
         raise HTTPException(status_code=400, detail=str(e))
+    except AiServisiHatasi as e:
+        # AI servisi gecici olarak yanit veremiyor: istemciye anlasilir 503
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Yapay zeka servisi su an yanit veremiyor (gecici yogunluk). "
+                "Lutfen biraz sonra tekrar deneyin."
+            ),
+        ) from e
 
 
 @router.get(

@@ -162,3 +162,20 @@ def test_sonuc_getir_degerlendirilmemis_teslimde_409(client, ornek_odev):
     teslim_id = teslim_olustur(client, ornek_odev)
     cevap = client.get(f"/submissions/{teslim_id}/result")
     assert cevap.status_code == 409
+
+
+def test_ai_servisi_hata_verince_503_doner(client, ornek_odev, monkeypatch):
+    from app.services.ai_gateway import AiServisiHatasi
+
+    class HataVerenGateway:
+        def json_uret(self, sistem, icerik, sema):
+            raise AiServisiHatasi("servis yanit vermiyor")
+
+    teslim_id = teslim_olustur(client, ornek_odev)
+    monkeypatch.setattr(
+        "app.routers.evaluations.AiGateway", lambda: HataVerenGateway()
+    )
+
+    cevap = client.post(f"/submissions/{teslim_id}/evaluate")
+    assert cevap.status_code == 503
+    assert "yanit veremiyor" in cevap.json()["detail"]

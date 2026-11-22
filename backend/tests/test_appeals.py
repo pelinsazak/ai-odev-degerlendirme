@@ -263,3 +263,23 @@ def test_mesaj_gecmisi_doner(client, ornek_odev, monkeypatch):
     assert len(mesajlar) == 2
     assert mesajlar[0]["gonderen"] == "ogrenci"
     assert mesajlar[1]["gonderen"] == "sistem"
+
+
+def test_ai_servisi_hata_verince_503_doner(client, ornek_odev, monkeypatch):
+    from app.services.ai_gateway import AiServisiHatasi
+
+    class HataVerenGateway:
+        def json_uret(self, sistem, icerik, sema):
+            raise AiServisiHatasi("servis yanit vermiyor")
+
+    teslim_id = degerlendirilmis_teslim(client, ornek_odev, monkeypatch)
+    monkeypatch.setattr(
+        "app.routers.appeals.AiGateway", lambda: HataVerenGateway()
+    )
+
+    cevap = client.post(
+        itiraz_url(teslim_id, ornek_odev["question_id"]),
+        json={"arguman": "Cevabim daha iyi puan hak ediyor."},
+    )
+    assert cevap.status_code == 503
+    assert "yanit veremiyor" in cevap.json()["detail"]

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.schemas.appeal import AppealMesajOut, ItirazGonder, ItirazSonucOut
-from app.services.ai_gateway import AiGateway
+from app.services.ai_gateway import AiGateway, AiServisiHatasi
 from app.services.appeal_service import (
     AppealService,
     DegerlendirmeBulunamadiHatasi,
@@ -36,6 +36,14 @@ def itiraz_et(
         raise HTTPException(status_code=404, detail=str(e))
     except ItirazHakkiDoluHatasi as e:
         raise HTTPException(status_code=403, detail=str(e))
+    except AiServisiHatasi as e:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "Yapay zeka servisi su an yanit veremiyor (gecici yogunluk). "
+                "Lutfen biraz sonra tekrar deneyin."
+            ),
+        ) from e
 
 
 @router.get(
