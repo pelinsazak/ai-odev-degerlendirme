@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-
-/** Hoca listesi satiri (yeni odev formu icin secim) */
-type Hoca = {
-  id: number;
-  ad_soyad: string;
-  email: string;
-};
+import { apiIstek } from "../api";
 
 /** Odev ozeti */
 type Odev = {
@@ -97,7 +91,6 @@ function tarihiBicimle(zaman: string): string {
  */
 export default function HocaPaneli() {
   const [odevler, setOdevler] = useState<Odev[]>([]);
-  const [hocalar, setHocalar] = useState<Hoca[]>([]);
   const [seciliOdevId, setSeciliOdevId] = useState<number | "">("");
   const [teslimler, setTeslimler] = useState<TeslimOzet[]>([]);
   const [itirazlar, setItirazlar] = useState<ItirazKaydi[]>([]);
@@ -109,23 +102,17 @@ export default function HocaPaneli() {
   const [formAcik, setFormAcik] = useState(false);
   const [baslik, setBaslik] = useState("");
   const [aciklama, setAciklama] = useState("");
-  const [hocaId, setHocaId] = useState<number | "">("");
   const [sorular, setSorular] = useState<SoruTaslak[]>([bosSoru()]);
   const [formHata, setFormHata] = useState("");
   const [formMesaj, setFormMesaj] = useState("");
   const [kaydediliyor, setKaydediliyor] = useState(false);
 
-  // Sayfa acilinca odev ve hoca listelerini cek
+  // Sayfa acilinca odev listesini cek (ogrenci formuyla ayni acik uc)
   useEffect(() => {
     fetch("/api/assignments")
       .then((r) => r.json())
       .then(setOdevler)
       .catch(() => setHata("Odev listesi alinamadi."));
-
-    fetch("/api/teacher/teachers")
-      .then((r) => r.json())
-      .then(setHocalar)
-      .catch(() => setHata("Hoca listesi alinamadi."));
   }, []);
 
   // Odev secilince teslimleri ve itiraz gecmisini yukle
@@ -133,11 +120,13 @@ export default function HocaPaneli() {
     if (!seciliOdevId) return;
 
     Promise.all([
-      fetch(`/api/teacher/assignments/${seciliOdevId}/submissions`).then((r) => {
-        if (!r.ok) throw new Error("Teslim listesi alinamadi.");
-        return r.json();
-      }),
-      fetch(`/api/teacher/assignments/${seciliOdevId}/itiraz-gecmisi`).then(
+      apiIstek(`/api/teacher/assignments/${seciliOdevId}/submissions`).then(
+        (r) => {
+          if (!r.ok) throw new Error("Teslim listesi alinamadi.");
+          return r.json();
+        },
+      ),
+      apiIstek(`/api/teacher/assignments/${seciliOdevId}/itiraz-gecmisi`).then(
         (r) => (r.ok ? r.json() : []),
       ),
     ])
@@ -174,13 +163,12 @@ export default function HocaPaneli() {
 
     setKaydediliyor(true);
     try {
-      const cevap = await fetch("/api/assignments", {
+      const cevap = await apiIstek("/api/assignments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           baslik: baslik.trim(),
           aciklama: aciklama.trim() || null,
-          teacher_id: etkinHocaId,
           sorular: gecerliSorular,
         }),
       });
@@ -217,11 +205,31 @@ export default function HocaPaneli() {
     );
   }
 
+  /** Puan tablosunu dosya olarak indirir (oturum basligi ile). */
+  async function indir(bicim: "csv" | "xlsx") {
+    if (seciliOdevId === "") return;
+    try {
+      const cevap = await apiIstek(
+        `/api/teacher/assignments/${seciliOdevId}/export?format=${bicim}`,
+      );
+      if (!cevap.ok) {
+        setHata("Dosya indirilemedi.");
+        return;
+      }
+      const blob = await cevap.blob();
+      const url = URL.createObjectURL(blob);
+      const baglanti = document.createElement("a");
+      baglanti.href = url;
+      baglanti.download = `odev_${seciliOdevId}_puanlar.${bicim}`;
+      baglanti.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      setHata("Sunucuya ulasilamadi.");
+    }
+  }
+
   // Tablo basliklarinda kullanilacak soru listesi (ilk teslimden)
   const soruBasliklari = teslimler[0]?.sorular ?? [];
-
-  // Formda secili hoca: kullanici secmediyse ilk hocayi kullan
-  const etkinHocaId = hocaId === "" ? (hocalar[0]?.id ?? "") : hocaId;
 
   return (
     <div className="hoca-paneli">
@@ -239,31 +247,15 @@ export default function HocaPaneli() {
 
         {formAcik && (
           <form className="odev-formu" onSubmit={odevKaydet}>
-            <div className="satir">
-              <label>
-                Odev Basligi
-                <input
-                  value={baslik}
-                  onChange={(e) => setBaslik(e.target.value)}
-                  placeholder="Yapay Zekaya Giris - Odev 2"
-                  required
-                />
-              </label>
-              <label>
-                Hoca
-                <select
-                  value={etkinHocaId}
-                  onChange={(e) => setHocaId(Number(e.target.value))}
-                  required
-                >
-                  {hocalar.map((h) => (
-                    <option key={h.id} value={h.id}>
-                      {h.ad_soyad}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <label>
+              Odev Basligi
+              <input
+                value={baslik}
+                onChange={(e) => setBaslik(e.target.value)}
+                placeholder="Yapay Zekaya Giris - Odev 2"
+                required
+              />
+            </label>
 
             <label>
               Aciklama (opsiyonel)
@@ -374,18 +366,20 @@ export default function HocaPaneli() {
 
         {seciliOdevId !== "" && (
           <div className="indirme-satiri">
-            <a
+            <button
+              type="button"
               className="indirme-btn"
-              href={`/api/teacher/assignments/${seciliOdevId}/export?format=csv`}
+              onClick={() => indir("csv")}
             >
               ⬇️ CSV indir
-            </a>
-            <a
+            </button>
+            <button
+              type="button"
               className="indirme-btn"
-              href={`/api/teacher/assignments/${seciliOdevId}/export?format=xlsx`}
+              onClick={() => indir("xlsx")}
             >
               ⬇️ Excel indir
-            </a>
+            </button>
             <button
               type="button"
               className="kucuk"

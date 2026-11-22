@@ -28,6 +28,12 @@
   color: #fff;
 }
 
+.sekmeler button.cikis {
+  flex: 0 0 auto;
+  background: #dc2626;
+  color: #fff;
+}
+
 /* --- hoca paneli --------------------------------------------------------- */
 
 .panel-baslik {

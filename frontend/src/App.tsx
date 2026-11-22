@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { tokeniAl, tokeniSil } from "./api";
+import GirisFormu from "./components/GirisFormu";
 import HocaPaneli from "./components/HocaPaneli";
 import ItirazSohbeti from "./components/ItirazSohbeti";
 import "./App.css";
@@ -57,6 +59,13 @@ export default function App() {
   const [degerlendirmeHata, setDegerlendirmeHata] = useState("");
   const [itirazAcik, setItirazAcik] = useState<number | null>(null);
   const [sekme, setSekme] = useState<"ogrenci" | "hoca">("ogrenci");
+  // Hoca oturumu: localStorage'daki token'e gore baslat
+  const [hocaGirisli, setHocaGirisli] = useState(() => tokeniAl() !== null);
+
+  function cikisYap() {
+    tokeniSil();
+    setHocaGirisli(false);
+  }
 
   // Sayfa acilinca odev listesini backend'den cek
   useEffect(() => {
@@ -171,10 +180,19 @@ export default function App() {
         >
           🧑‍🏫 Hoca Paneli
         </button>
+        {sekme === "hoca" && hocaGirisli && (
+          <button type="button" className="cikis" onClick={cikisYap}>
+            Çıkış
+          </button>
+        )}
       </nav>
 
       {sekme === "hoca" ? (
-        <HocaPaneli />
+        hocaGirisli ? (
+          <HocaPaneli />
+        ) : (
+          <GirisFormu onGiris={() => setHocaGirisli(true)} />
+        )
       ) : (
         <form className="kart" onSubmit={formuGonder}>
         <div className="satir">
