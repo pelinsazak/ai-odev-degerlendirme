@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiIstek } from "../api";
 
@@ -12,6 +12,8 @@ type Odev = {
 /** Teslim ozetindeki tek sorunun puani */
 type SoruPuan = {
   question_id: number;
+  evaluation_id: number | null;
+  onerilen_puan: number | null;
   soru_no: number;
   puan: number | null;
   max_puan: number;
@@ -26,6 +28,7 @@ type TeslimOzet = {
   soyad: string;
   ogrenci_no: string;
   durum: string;
+  kesinlesti: boolean;
   toplam_puan: number | null;
   max_toplam: number;
   olusturulma_zamani: string;
@@ -47,6 +50,21 @@ type ItirazKaydi = {
   olusturulma_zamani: string;
 };
 
+/** Ogretmen karari bekleyen itiraz */
+type BekleyenItiraz = {
+  evaluation_id: number;
+  submission_id: number;
+  ogrenci_no: string;
+  ad_soyad: string;
+  soru_no: number;
+  soru_metni: string;
+  max_puan: number;
+  mevcut_puan: number;
+  onerilen_puan: number | null;
+  ogrenci_argumani: string | null;
+  yz_mesaji: string | null;
+};
+
 /** Yeni odev formundaki tek soru taslagi */
 type SoruTaslak = {
   soru_metni: string;
@@ -60,6 +78,9 @@ const AKSIYON_ETIKETI: Record<string, string> = {
   puan_guncelle: "Puan Güncellendi",
   puan_koru: "Puan Korundu",
   ogretmene_yonlendirildi: "Öğretmene Yönlendirildi",
+  ogretmen_onayladi: "Öğretmen Onayladı",
+  ogretmen_reddetti: "Öğretmen Reddetti",
+  ogretmen_duzeltme: "Öğretmen Düzeltti",
 };
 
 const ITIRAZ_ETIKETI: Record<string, string> = {
@@ -95,6 +116,11 @@ export default function HocaPaneli() {
   const [teslimler, setTeslimler] = useState<TeslimOzet[]>([]);
   const [itirazlar, setItirazlar] = useState<ItirazKaydi[]>([]);
   const [itirazlarAcik, setItirazlarAcik] = useState(false);
+  const [bekleyenler, setBekleyenler] = useState<BekleyenItiraz[]>([]);
+  const [gerekceler, setGerekceler] = useState<Record<number, string>>({});
+  const [sadeceKesinlesen, setSadeceKesinlesen] = useState(false);
+  const [bilgi, setBilgi] = useState("");
+  const [islemde, setIslemde] = useState(false);
   const [hata, setHata] = useState("");
   const [yukleniyor, setYukleniyor] = useState(false);
 
@@ -115,28 +141,155 @@ export default function HocaPaneli() {
       .catch(() => setHata("Odev listesi alinamadi."));
   }, []);
 
-  // Odev secilince teslimleri ve itiraz gecmisini yukle
-  useEffect(() => {
-    if (!seciliOdevId) return;
-
-    Promise.all([
-      apiIstek(`/api/teacher/assignments/${seciliOdevId}/submissions`).then(
-        (r) => {
-          if (!r.ok) throw new Error("Teslim listesi alinamadi.");
-          return r.json();
-        },
+  /** Teslimleri, itiraz gecmisini ve bekleyen itirazlari (yeniden) yukler */
+  const verileriYukle = useCallback((odevId: number) => {
+    return Promise.all([
+      apiIstek(`/api/teacher/assignments/${odevId}/submissions`).then((r) => {
+        if (!r.ok) throw new Error("Teslim listesi alinamadi.");
+        return r.json();
+      }),
+      apiIstek(`/api/teacher/assignments/${odevId}/itiraz-gecmisi`).then((r) =>
+        r.ok ? r.json() : [],
       ),
-      apiIstek(`/api/teacher/assignments/${seciliOdevId}/itiraz-gecmisi`).then(
+      apiIstek(`/api/teacher/assignments/${odevId}/bekleyen-itirazlar`).then(
         (r) => (r.ok ? r.json() : []),
       ),
-    ])
-      .then(([t, i]) => {
-        setTeslimler(t);
-        setItirazlar(i);
-      })
+    ]).then(([t, i, b]) => {
+      setTeslimler(t);
+      setItirazlar(i);
+      setBekleyenler(b);
+    });
+  }, []);
+
+  // Odev secilince verileri yukle
+  useEffect(() => {
+    if (!seciliOdevId) return;
+    verileriYukle(seciliOdevId)
       .catch((e: Error) => setHata(e.message))
       .finally(() => setYukleniyor(false));
-  }, [seciliOdevId]);
+  }, [seciliOdevId, verileriYukle]);
+
+  /**
+   * Hoca islemi calistirir (onay/ret/duzeltme/kesinlestirme/silme):
+   * basarida verileri tazeler, hatada sunucunun mesajini gosterir.
+   */
+  async function islemYap(
+    url: string,
+    secenekler: RequestInit,
+    basariMesaji: string,
+  ) {
+    if (seciliOdevId === "" || islemde) return;
+    setIslemde(true);
+    setHata("");
+    setBilgi("");
+    try {
+      const cevap = await apiIstek(url, secenekler);
+      if (!cevap.ok) {
+        const govde = await cevap.json().catch(() => null);
+        const detay = govde?.detail;
+        setHata(
+          typeof detay === "string" ? detay : "Islem gerceklestirilemedi.",
+        );
+        return;
+      }
+      setBilgi(basariMesaji);
+      await verileriYukle(seciliOdevId);
+    } catch {
+      setHata("Sunucuya ulasilamadi.");
+    } finally {
+      setIslemde(false);
+    }
+  }
+
+  const jsonSecenek = (govde: unknown): RequestInit => ({
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(govde),
+  });
+
+  function itirazKarari(b: BekleyenItiraz, karar: "onayla" | "reddet") {
+    islemYap(
+      `/api/teacher/evaluations/${b.evaluation_id}/itiraz-karar`,
+      jsonSecenek({ karar, gerekce: gerekceler[b.evaluation_id]?.trim() || null }),
+      karar === "onayla" ? "Itiraz onaylandi." : "Itiraz reddedildi.",
+    );
+  }
+
+  function elleDuzelt(b: BekleyenItiraz) {
+    const girdi = window.prompt(
+      `Soru ${b.soru_no} icin yeni puan (0 - ${b.max_puan}):`,
+      String(b.mevcut_puan),
+    );
+    if (girdi === null) return;
+    const puan = Number(girdi.replace(",", "."));
+    const gerekce = gerekceler[b.evaluation_id]?.trim() ?? "";
+    if (!Number.isFinite(puan) || puan < 0 || puan > b.max_puan) {
+      setHata(`Puan 0 ile ${b.max_puan} arasinda olmali.`);
+      return;
+    }
+    if (gerekce.length < 5) {
+      setHata("Elle puan icin gerekce (en az 5 karakter) yazin.");
+      return;
+    }
+    islemYap(
+      `/api/teacher/evaluations/${b.evaluation_id}/puan-duzelt`,
+      jsonSecenek({ puan, gerekce }),
+      "Puan guncellendi.",
+    );
+  }
+
+  function teslimPuaniDuzelt(t: TeslimOzet, s: SoruPuan) {
+    if (s.evaluation_id === null) return;
+    const girdi = window.prompt(
+      `${t.ad} ${t.soyad} - Soru ${s.soru_no} yeni puan (0 - ${s.max_puan}):`,
+      String(s.puan ?? 0),
+    );
+    if (girdi === null) return;
+    const puan = Number(girdi.replace(",", "."));
+    if (!Number.isFinite(puan) || puan < 0 || puan > s.max_puan) {
+      setHata(`Puan 0 ile ${s.max_puan} arasinda olmali.`);
+      return;
+    }
+    const gerekce = window.prompt("Gerekce (en az 5 karakter):", "") ?? "";
+    if (gerekce.trim().length < 5) {
+      setHata("Gerekce en az 5 karakter olmali.");
+      return;
+    }
+    islemYap(
+      `/api/teacher/evaluations/${s.evaluation_id}/puan-duzelt`,
+      jsonSecenek({ puan, gerekce: gerekce.trim() }),
+      "Puan guncellendi.",
+    );
+  }
+
+  function kesinlestir(t: TeslimOzet) {
+    islemYap(
+      `/api/teacher/submissions/${t.id}/kesinlestir`,
+      { method: "POST" },
+      `${t.ad} ${t.soyad} notu kesinlestirildi.`,
+    );
+  }
+
+  function topluKesinlestir() {
+    if (seciliOdevId === "") return;
+    if (!window.confirm("Uygun tum teslimler kesinlestirilsin mi? Sonrasinda ogrenciler itiraz edemez."))
+      return;
+    islemYap(
+      `/api/teacher/assignments/${seciliOdevId}/kesinlestir`,
+      { method: "POST" },
+      "Uygun teslimler kesinlestirildi (bekleyen itirazi olanlar atlandi).",
+    );
+  }
+
+  function teslimiSil(t: TeslimOzet) {
+    if (
+      !window.confirm(
+        `${t.ad} ${t.soyad} teslimi ve tum puan/itiraz kayitlari KALICI olarak silinsin mi?`,
+      )
+    )
+      return;
+    islemYap(`/api/teacher/submissions/${t.id}`, { method: "DELETE" }, "Teslim silindi.");
+  }
 
   /** Odev secimini degistirir (yukleme durumunu olay kaynaginda baslatir) */
   function odevSec(id: number) {
@@ -210,7 +363,7 @@ export default function HocaPaneli() {
     if (seciliOdevId === "") return;
     try {
       const cevap = await apiIstek(
-        `/api/teacher/assignments/${seciliOdevId}/export?format=${bicim}`,
+        `/api/teacher/assignments/${seciliOdevId}/export?format=${bicim}${sadeceKesinlesen ? "&sadece_kesinlesen=true" : ""}`,
       );
       if (!cevap.ok) {
         setHata("Dosya indirilemedi.");
@@ -362,7 +515,73 @@ export default function HocaPaneli() {
         </label>
 
         {hata && <div className="uyari hata">⚠️ {hata}</div>}
+        {bilgi && <div className="uyari basari">✅ {bilgi}</div>}
         {yukleniyor && <p className="soluk">Yukleniyor...</p>}
+
+        {bekleyenler.length > 0 && (
+          <div className="bekleyen-itirazlar">
+            <h3>⏳ Kararınızı Bekleyen İtirazlar ({bekleyenler.length})</h3>
+            {bekleyenler.map((b) => (
+              <div key={b.evaluation_id} className="soru-karti">
+                <div className="soru-baslik">
+                  <span>
+                    {b.ad_soyad} ({b.ogrenci_no}) · Soru {b.soru_no}
+                  </span>
+                  <span className="puan">
+                    {b.mevcut_puan} →{" "}
+                    {b.onerilen_puan === null ? "öneri yok" : b.onerilen_puan} /{" "}
+                    {b.max_puan}
+                  </span>
+                </div>
+                <p className="kucuk-metin">
+                  <em>Soru:</em> {b.soru_metni}
+                </p>
+                {b.ogrenci_argumani && (
+                  <p>
+                    <em>Öğrenci:</em> {b.ogrenci_argumani}
+                  </p>
+                )}
+                {b.yz_mesaji && (
+                  <p className="kucuk-metin">
+                    <em>Yapay zekâ:</em> {b.yz_mesaji}
+                  </p>
+                )}
+                <input
+                  value={gerekceler[b.evaluation_id] ?? ""}
+                  onChange={(e) =>
+                    setGerekceler((g) => ({ ...g, [b.evaluation_id]: e.target.value }))
+                  }
+                  placeholder="Gerekçe (öğrenciye de gösterilir; elle puan için zorunlu)"
+                />
+                <div className="indirme-satiri">
+                  <button
+                    type="button"
+                    disabled={islemde || b.onerilen_puan === null}
+                    onClick={() => itirazKarari(b, "onayla")}
+                  >
+                    ✅ Önerilen puanı onayla
+                  </button>
+                  <button
+                    type="button"
+                    className="ikincil"
+                    disabled={islemde}
+                    onClick={() => itirazKarari(b, "reddet")}
+                  >
+                    ❌ Reddet (puan korunur)
+                  </button>
+                  <button
+                    type="button"
+                    className="kucuk"
+                    disabled={islemde}
+                    onClick={() => elleDuzelt(b)}
+                  >
+                    ✏️ Puanı ben belirleyeyim
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {seciliOdevId !== "" && (
           <div className="indirme-satiri">
@@ -379,6 +598,22 @@ export default function HocaPaneli() {
               onClick={() => indir("xlsx")}
             >
               ⬇️ Excel indir
+            </button>
+            <label className="onay-kutusu">
+              <input
+                type="checkbox"
+                checked={sadeceKesinlesen}
+                onChange={(e) => setSadeceKesinlesen(e.target.checked)}
+              />
+              Sadece kesinleşen notlar
+            </label>
+            <button
+              type="button"
+              className="kucuk"
+              disabled={islemde}
+              onClick={topluKesinlestir}
+            >
+              ✔ Uygun olanları kesinleştir
             </button>
             <button
               type="button"
@@ -409,6 +644,7 @@ export default function HocaPaneli() {
                   ))}
                   <th>Toplam</th>
                   <th>İtiraz</th>
+                  <th>İşlem</th>
                 </tr>
               </thead>
               <tbody>
@@ -428,10 +664,22 @@ export default function HocaPaneli() {
                           ? "değerlendirildi"
                           : "yüklendi"}
                       </span>
+                      {t.kesinlesti && <span className="rozet mor"> ✔ kesinleşti</span>}
                     </td>
                     {t.sorular.map((s) => (
                       <td key={s.question_id}>
                         {s.puan === null ? "—" : `${s.puan}/${s.max_puan}`}
+                        {s.evaluation_id !== null && (
+                          <button
+                            type="button"
+                            className="kucuk"
+                            title="Puanı elle düzelt"
+                            disabled={islemde}
+                            onClick={() => teslimPuaniDuzelt(t, s)}
+                          >
+                            ✏️
+                          </button>
+                        )}
                       </td>
                     ))}
                     <td className="kalın">
@@ -448,6 +696,26 @@ export default function HocaPaneli() {
                             {ITIRAZ_ETIKETI[s.itiraz_durumu] ?? s.itiraz_durumu}
                           </div>
                         ))}
+                    </td>
+                    <td>
+                      {!t.kesinlesti && t.durum === "degerlendirildi" && (
+                        <button
+                          type="button"
+                          className="kucuk"
+                          disabled={islemde}
+                          onClick={() => kesinlestir(t)}
+                        >
+                          Kesinleştir
+                        </button>
+                      )}{" "}
+                      <button
+                        type="button"
+                        className="kucuk tehlike"
+                        disabled={islemde}
+                        onClick={() => teslimiSil(t)}
+                      >
+                        Sil
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -484,7 +752,7 @@ export default function HocaPaneli() {
                       <td>S{k.soru_no}</td>
                       <td>
                         <span
-                          className={`rozet ${k.aksiyon === "puan_guncelle" ? "mor" : "gri"}`}
+                          className={`rozet ${k.aksiyon === "puan_guncelle" || k.aksiyon.startsWith("ogretmen_") ? "mor" : "gri"}`}
                         >
                           {AKSIYON_ETIKETI[k.aksiyon] ?? k.aksiyon}
                         </span>

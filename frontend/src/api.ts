@@ -32,3 +32,34 @@ export async function apiIstek(
   }
   return fetch(url, { ...secenekler, headers: basliklar });
 }
+
+/** Ogrenci erisim kodu basligi (teslim sahibini dogrular). */
+export function erisimBasligi(kod: string): Record<string, string> {
+  return { "X-Erisim-Kodu": kod };
+}
+
+/** "12-abcdef..." bicimindeki koddan teslim numarasini okur; gecersizse null. */
+export function koddanTeslimId(kod: string): number | null {
+  const parca = kod.trim().split("-")[0];
+  const id = Number(parca);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+const KOD_ANAHTARI = "ogrenci_erisim_kodu";
+
+/** Kodu tarayicida hatirlar (kolaylik; yoksa/engelliyse sessizce atlanir). */
+export function koduHatirla(kod: string): void {
+  try {
+    localStorage.setItem(KOD_ANAHTARI, kod);
+  } catch {
+    /* depolama kapali olabilir */
+  }
+}
+
+export function hatirlananKod(): string {
+  try {
+    return localStorage.getItem(KOD_ANAHTARI) ?? "";
+  } catch {
+    return "";
+  }
+}

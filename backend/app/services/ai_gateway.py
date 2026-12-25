@@ -9,10 +9,17 @@ Guvenilirlik (Retry + Backoff):
   LLM API'leri zaman zaman 503 (yogunluk) veya ag hatasi doner. Bunlar
   gecicidir; belirli sayida deneme ve artan bekleme suresiyle tekrar edilir.
 
+Tembel kurulum (lazy init):
+  Gemini istemcisi nesne olusturulurken DEGIL, ilk gercek cagrida kurulur.
+  Boylece API anahtari olmayan bir ortamda (ornegin test veya yeni klonlanmis
+  bir proje) `AiGateway()` olusturmak hata vermez; yalnizca yapay zeka gercekten
+  cagrildiginda anlasilir bir AiServisiHatasi (503) doner.
+
 Guvenlik:
   API anahtari buraya gomulu DEGILDIR; .env uzerinden config'den okunur.
 """
 import json
+import logging
 import time
 
 from google import genai
@@ -23,6 +30,9 @@ MAX_DENEME = 3
 ILK_BEKLEME_SANIYE = 3
 
 
+logger = logging.getLogger(__name__)
+
+
 class AiServisiHatasi(Exception):
     """Tum yeniden denemeler sonrasinda AI servisi yanit veremedi.
 
@@ -31,18 +41,46 @@ class AiServisiHatasi(Exception):
     """
 
 
+class AiCiktiHatasi(AiServisiHatasi):
+    """Model yanit verdi ama icerik kullanilamaz (ornegin sayi olmayan puan).
+
+    Uydurma/varsayilan bir puan yazmak yerine isleme son verilir; router bunu
+    da 503 olarak ceviri ve ogrenci islemi guvenle tekrar deneyebilir.
+    """
+
+
 class AiGateway:
     """Gemini'ye metin ve JSON semali istekler gonderen kapis."""
 
     def __init__(self) -> None:
-        # Client yalnizca bir kez olusturulur.
-        # http_options: her istek icin zaman asimi (ms). Dis servislere
-        # timeout'suz cagri yapilmaz -- aksi halde istek sonsuza dek asili
-        # kalabilir ve uygulama kilitlenir.
-        self.client = genai.Client(
-            api_key=settings.gemini_api_key,
-            http_options={"timeout": 60_000},
-        )
+        # Istemci ilk kullanimda kurulur (bkz. _istemci); burada hicbir sey yapilmaz.
+        self._client: genai.Client | None = None
+
+    def _istemci(self) -> "genai.Client":
+        """Gemini istemcisini dondurur; ilk cagrida bir kez olusturur.
+
+        http_options: her istek icin zaman asimi (ms). Dis servislere
+        timeout'suz cagri yapilmaz -- aksi halde istek sonsuza dek asili
+        kalabilir ve uygulama kilitlenir.
+        """
+        if self._client is None:
+            if not settings.gemini_api_key:
+                logger.error("GEMINI_API_KEY bos: backend/.env dosyasini kontrol edin.")
+                raise AiServisiHatasi(
+                    "GEMINI_API_KEY tanimli degil. backend/.env dosyasina anahtarinizi ekleyin."
+                )
+            self._client = genai.Client(
+                api_key=settings.gemini_api_key,
+                http_options={"timeout": 60_000},
+            )
+        return self._client
+
+    @staticmethod
+    def _ayarlar(**ek) -> "genai.types.GenerateContentConfig":
+        """Ortak uretim ayarlari (sicaklik .env'den gelir; bos ise model varsayilani)."""
+        if settings.gemini_temperature is not None:
+            ek["temperature"] = settings.gemini_temperature
+        return genai.types.GenerateContentConfig(**ek)
 
     def _cagri_yap(self, fn, deneme_kaldi: int = MAX_DENEME):
         """Gecici hatalarda yeniden dener; kalici hatada hemen firlatir.
@@ -54,6 +92,9 @@ class AiGateway:
         """
         try:
             return fn()
+        except AiServisiHatasi:
+            # Yapilandirma hatasi (ornegin anahtar yok): beklemenin anlami yok.
+            raise
         except Exception as e:
             kod = getattr(e, "code", None)
             # 4xx hatalar (ozellikle 429) tekrar denenmez
@@ -67,24 +108,67 @@ class AiGateway:
             time.sleep(bekleme)
             return self._cagri_yap(fn, deneme_kaldi - 1)
 
+    def _modellerle_dene(self, fn):
+        """Ana modelle dener; sunucu tarafli (5xx) hatada yedek modele duser.
+
+        4xx hatalar (gecersiz anahtar, kota, hatali istek) yedek modelle de
+        aynisi olacagi icin yedege dusulmez. fn(model) bir model adi alir.
+        """
+        ana = settings.gemini_model
+        yedek = settings.gemini_fallback_model.strip()
+        try:
+            return self._cagri_yap(lambda: fn(ana))
+        except AiServisiHatasi:
+            raise
+        except Exception as e:
+            e.denenen_model = ana  # log icin: hangi model basarisiz oldu
+            kod = getattr(e, "code", None)
+            sunucu_hatasi = kod is None or kod >= 500
+            if not yedek or yedek == ana or not sunucu_hatasi:
+                raise
+            logger.warning(
+                "Ana model (%s) yanit vermedi (kod=%s); yedek model deneniyor: %s",
+                ana, kod, yedek,
+            )
+            try:
+                return self._cagri_yap(lambda: fn(yedek))
+            except Exception as e2:
+                e2.denenen_model = yedek
+                raise
+
+    @staticmethod
+    def _hatayi_kaydet(e: Exception) -> None:
+        """Gercek hatayi sunucu loguna yazar (kullaniciya gosterilmez).
+
+        Kullaniciya hep ayni genel mesaj doner; asil neden (gecersiz anahtar,
+        yanlis model adi, kota...) yalnizca terminalde gorunur. API anahtari
+        yazdirilmaz.
+        """
+        logger.error(
+            "Gemini cagrisi basarisiz | model=%s | kod=%s | %s: %s",
+            getattr(e, "denenen_model", settings.gemini_model),
+            getattr(e, "code", None),
+            type(e).__name__,
+            e,
+        )
+
     def metin_uret(self, system_instruction: str, icerik: str) -> str:
         """Serbest metin uretimi yapar (chat yanitlari icin)."""
 
-        def fn():
-            yanit = self.client.models.generate_content(
-                model=settings.gemini_model,
+        def fn(model):
+            yanit = self._istemci().models.generate_content(
+                model=model,
                 contents=icerik,
-                config=genai.types.GenerateContentConfig(
-                    system_instruction=system_instruction,
-                ),
+                config=self._ayarlar(system_instruction=system_instruction),
             )
             return yanit.text
 
         try:
-            return self._cagri_yap(fn)
+            return self._modellerle_dene(fn)
         except AiServisiHatasi:
             raise
         except Exception as e:
+            self._hatayi_kaydet(e)
             raise AiServisiHatasi("Yapay zeka servisine ulasilamadi.") from e
 
     def json_uret(
@@ -97,11 +181,11 @@ class AiGateway:
         edilir -- parse hatasi ihtimali ortadan kalkar.
         """
 
-        def fn():
-            yanit = self.client.models.generate_content(
-                model=settings.gemini_model,
+        def fn(model):
+            yanit = self._istemci().models.generate_content(
+                model=model,
                 contents=icerik,
-                config=genai.types.GenerateContentConfig(
+                config=self._ayarlar(
                     system_instruction=system_instruction,
                     response_mime_type="application/json",
                     response_schema=sema,
@@ -110,8 +194,9 @@ class AiGateway:
             return json.loads(yanit.text)
 
         try:
-            return self._cagri_yap(fn)
+            return self._modellerle_dene(fn)
         except AiServisiHatasi:
             raise
         except Exception as e:
+            self._hatayi_kaydet(e)
             raise AiServisiHatasi("Yapay zeka servisine ulasilamadi.") from e

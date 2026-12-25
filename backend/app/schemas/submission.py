@@ -26,3 +26,9 @@ class SubmissionDetayOut(SubmissionOut):
     """Ozet bilgi + dosyadan cikarilan metin."""
 
     cikarilan_metin: str | None = None
+
+
+class SubmissionYuklemeOut(SubmissionDetayOut):
+    """Yukleme cevabi: ogrenci erisim kodu YALNIZCA burada, bir kez gosterilir."""
+
+    erisim_kodu: str

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { erisimBasligi } from "../api";
 
 /** Sohbetteki tek mesaj */
 type Mesaj = {
-  gonderen: "ogrenci" | "sistem";
+  gonderen: "ogrenci" | "sistem" | "ogretmen";
   icerik: string;
 };
 
@@ -11,6 +12,8 @@ type Props = {
   submissionId: number;
   questionId: number;
   soruNo: number;
+  /** Teslim sahibini dogrulayan erisim kodu */
+  erisimKodu: string;
   /** Puan guncellenirse ust bilesene haber ver (sonucu yeniler) */
   onPuanGuncellendi?: () => void;
 };
@@ -23,6 +26,7 @@ export default function ItirazSohbeti({
   submissionId,
   questionId,
   soruNo,
+  erisimKodu,
   onPuanGuncellendi,
 }: Props) {
   const [mesajlar, setMesajlar] = useState<Mesaj[]>([]);
@@ -34,11 +38,11 @@ export default function ItirazSohbeti({
   const url = `/api/submissions/${submissionId}/questions/${questionId}/appeals`;
 
   useEffect(() => {
-    fetch(url)
+    fetch(url, { headers: erisimBasligi(erisimKodu) })
       .then((r) => (r.ok ? r.json() : []))
       .then(setMesajlar)
       .catch(() => setHata("Sohbet gecmisi alinamadi."));
-  }, [url]);
+  }, [url, erisimKodu]);
 
   async function gonder(e: FormEvent) {
     e.preventDefault();
@@ -49,7 +53,10 @@ export default function ItirazSohbeti({
     try {
       const cevap = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...erisimBasligi(erisimKodu),
+        },
         body: JSON.stringify({ arguman: arguman.trim() }),
       });
       const govde = await cevap.json();
@@ -68,7 +75,11 @@ export default function ItirazSohbeti({
       setKalanHak(govde.kalan_itiraz_hakki);
       setArguman("");
 
-      if (govde.karar === "puan_guncelle" && onPuanGuncellendi) {
+      if (
+        (govde.karar === "puan_guncelle" ||
+          govde.karar === "ogretmene_yonlendirildi") &&
+        onPuanGuncellendi
+      ) {
         onPuanGuncellendi();
       }
     } catch {

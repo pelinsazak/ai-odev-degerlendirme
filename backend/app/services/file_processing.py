@@ -42,7 +42,14 @@ def metin_cikar(dosya_yolu: Path, dosya_turu: str) -> str:
     """Dosya iceriginden metni cikarir; dosya turune gore uygun yontemi secer."""
     if dosya_turu == "txt":
         # errors="replace": bozuk karakterler metni patlatmasin
-        return dosya_yolu.read_text(encoding="utf-8", errors="replace")
+        ham = dosya_yolu.read_bytes()
+        # Windows Not Defteri "ANSI" kaydi Turkce karakterleri cp1254 yazar.
+        for kodlama in ("utf-8-sig", "cp1254"):
+            try:
+                return ham.decode(kodlama)
+            except UnicodeDecodeError:
+                continue
+        return ham.decode("utf-8", errors="replace")
 
     if dosya_turu == "pdf":
         import fitz  # PyMuPDF -- sadece PDF icin yuklenir

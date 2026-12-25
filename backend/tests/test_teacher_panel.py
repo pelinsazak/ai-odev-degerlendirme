@@ -21,14 +21,16 @@ class FakeGateway:
         return self.cevap
 
 
-def teslim_olustur(client, ornek_odev, metin: str = "Ornek ogrenci cevabi.") -> int:
+def teslim_olustur(
+    client, ornek_odev, metin: str = "Ornek ogrenci cevabi.", ogrenci_no: str = "2023012345"
+) -> int:
     cevap = client.post(
         "/submissions",
         data={
             "assignment_id": ornek_odev["assignment_id"],
             "ad": "Pelin",
             "soyad": "Sazak",
-            "ogrenci_no": "2023012345",
+            "ogrenci_no": ogrenci_no,
         },
         files={"dosya": ("cevap.txt", metin.encode("utf-8"), "text/plain")},
     )
@@ -131,8 +133,8 @@ def test_degerlendirilmemis_teslim_puansiz_listelenir(client, ornek_odev, hoca_h
 
 
 def test_en_yeni_teslim_ustte_listelenir(client, ornek_odev, hoca_headers):
-    ilk = teslim_olustur(client, ornek_odev)
-    ikinci = teslim_olustur(client, ornek_odev)
+    ilk = teslim_olustur(client, ornek_odev, ogrenci_no="1")
+    ikinci = teslim_olustur(client, ornek_odev, ogrenci_no="2")
 
     cevap = client.get(submissions_url(ornek_odev), headers=hoca_headers)
     ids = [t["id"] for t in cevap.json()]

@@ -1,4 +1,4 @@
-"""Degerlendirme uclari.
+"""Degerlendirme uclari (ogrenci tarafi; erisim kodu ister).
 
 Router is mantigi bilmez: servisi kurar, calistirir, hatayi HTTP
 durum koduna cevirir.
@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.security import get_erisimli_teslim
 from app.db.session import get_db
 from app.models import Evaluation, Submission
 from app.schemas.evaluation import DegerlendirmeSonucOut, SoruDegerlendirmeOut
@@ -25,11 +26,15 @@ router = APIRouter(tags=["evaluations"])
     "/submissions/{submission_id}/evaluate",
     response_model=DegerlendirmeSonucOut,
 )
-def degerlendir(submission_id: int, db: Session = Depends(get_db)):
-    """Teslimi yapay zeka ile soru soru degerlendirir."""
+def degerlendir(
+    submission_id: int,
+    teslim: Submission = Depends(get_erisimli_teslim),
+    db: Session = Depends(get_db),
+):
+    """Teslimi yapay zeka ile soru soru degerlendirir (erisim kodu gerekir)."""
     servis = EvaluationService(db, AiGateway())
     try:
-        return servis.degerlendir(submission_id)
+        return servis.degerlendir(teslim.id)
     except TeslimBulunamadiHatasi as e:
         raise HTTPException(status_code=404, detail=str(e))
     except ZatenDegerlendirilmisHatasi as e:
@@ -51,15 +56,16 @@ def degerlendir(submission_id: int, db: Session = Depends(get_db)):
     "/submissions/{submission_id}/result",
     response_model=DegerlendirmeSonucOut,
 )
-def sonucu_getir(submission_id: int, db: Session = Depends(get_db)):
-    """Teslimin GUNCEL degerlendirme sonucunu dondurur.
+def sonucu_getir(
+    submission_id: int,
+    teslim: Submission = Depends(get_erisimli_teslim),
+    db: Session = Depends(get_db),
+):
+    """Teslimin GUNCEL degerlendirme sonucunu dondurur (erisim kodu gerekir).
 
     Itiraz sonrasi puan degisebilecegi icin arayuzun guncel sonucu
     cekebilecegi bir okuma ucu gereklidir.
     """
-    teslim = db.get(Submission, submission_id)
-    if teslim is None:
-        raise HTTPException(status_code=404, detail="Teslim bulunamadi.")
     if teslim.durum != "degerlendirildi":
         raise HTTPException(status_code=409, detail="Teslim henuz degerlendirilmedi.")
 
@@ -85,6 +91,7 @@ def sonucu_getir(submission_id: int, db: Session = Depends(get_db)):
     return DegerlendirmeSonucOut(
         submission_id=teslim.id,
         durum=teslim.durum,
+        kesinlesti=bool(teslim.kesinlesti),
         toplam_puan=teslim.toplam_puan or 0,
         sorular=soru_sonuclari,
     )

@@ -15,13 +15,13 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 import jwt
-from fastapi import Depends, HTTPException
+from fastapi import Depends, Header, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.session import get_db
-from app.models import Teacher
+from app.models import Submission, Teacher
 
 # PBKDF2 yineleme sayisi: guvenlik ve test hizi arasinda dengeli deger
 PBKDF2_YINELEME = 100_000
@@ -96,3 +96,60 @@ def get_current_hoca(
     if hoca is None:
         raise HTTPException(status_code=401, detail="Hoca hesabi bulunamadi.")
     return hoca
+
+
+# ---------------------------------------------------------------------------
+# Ogrenci erisim kodu
+# ---------------------------------------------------------------------------
+# Ogrencinin hesabi yoktur (tasarim karari). Ancak teslim numaralari ardisiktir
+# (1, 2, 3...); yalnizca numarayla erisim, baska bir ogrencinin notunu gormeyi
+# ve onun adina itiraz etmeyi mumkun kilardi. Bu yuzden her teslim, yukleme
+# aninda bir kez gosterilen rastgele bir ERISIM KODU alir. Ogrenci sonuc, degerlendirme
+# ve itiraz uclarinda bu kodu `X-Erisim-Kodu` basligiyla gonderir.
+# Veritabaninda kodun kendisi degil SHA-256 ozeti saklanir (veritabani
+# sizsa bile kodlar ele gecmez). Kod 128 bit rastgelelik tasidigi icin hizli bir
+# ozet algoritmasi yeterlidir.
+
+
+def erisim_kodu_hashle(kod: str) -> str:
+    return hashlib.sha256(kod.encode("utf-8")).hexdigest()
+
+
+def erisim_kodu_uret(teslim_id: int) -> tuple[str, str]:
+    """(ogrenciye gosterilecek kod, veritabanina yazilacak ozet) dondurur.
+
+    Kodun basindaki teslim numarasi yalnizca ogrencinin kodu tek parca yapistirip
+    sonucu acabilmesi icindir; guvenlik kismi rastgele bolumdur.
+    """
+    kod = f"{teslim_id}-{secrets.token_urlsafe(16)}"
+    return kod, erisim_kodu_hashle(kod)
+
+
+def get_erisimli_teslim(
+    submission_id: int,
+    x_erisim_kodu: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> Submission:
+    """Ogrenci uclari icin bagimlilik: dogru erisim koduyla gelen teslimi dondurur.
+
+    - Baslik yoksa 401 (teslimin var olup olmadigi sizdirilmaz).
+    - Teslim yok VEYA kod yanlis -> ayni 404 (numara taramasi bilgi vermez).
+    """
+    if not x_erisim_kodu:
+        raise HTTPException(
+            status_code=401,
+            detail="Erisim kodu gerekli. Odevinizi yuklerken verilen kodu kullanin.",
+        )
+    teslim = db.get(Submission, submission_id)
+    gecerli = (
+        teslim is not None
+        and teslim.erisim_kodu_hash is not None
+        and hmac.compare_digest(
+            teslim.erisim_kodu_hash, erisim_kodu_hashle(x_erisim_kodu.strip())
+        )
+    )
+    if not gecerli:
+        raise HTTPException(
+            status_code=404, detail="Teslim bulunamadi veya erisim kodu hatali."
+        )
+    return teslim

@@ -18,7 +18,9 @@ itiraz haklıysa notu **rubrik temelli olarak güncelleyen** ve sonuçları
 - 🔐 Hoca girişi (JWT): panel ve ödev oluşturma yalnızca giriş yapan hocaya açık;
   şifreler PBKDF2 ile hash'li saklanır
 - 🧑‍🏫 Hoca paneli: ödev + cevap anahtarı + rubrik tanımlama,
-  tüm puanları görme, Excel/CSV dışa aktarma, itiraz geçmişi
+  tüm puanları görme, Excel/CSV dışa aktarma, itiraz geçmişi,
+  öğretmene yönlendirilen itirazları onaylama/reddetme, elle puan düzeltme,
+  notu kesinleştirme, teslim silme
 
 ## Teknoloji Yığını
 
@@ -49,15 +51,39 @@ FastAPI  routers → services (iş mantığı) → AI Gateway (Gemini)
 # Backend
 cd backend
 python -m venv .venv
-.venv\Scripts\activate        # Windows
+.venv\Scripts\activate        # Windows (Linux/macOS: source .venv/bin/activate)
 pip install -r requirements.txt
-cp .env.example .env          # GEMINI_API_KEY ekle
+copy .env.example .env        # Windows (Linux/macOS: cp); GEMINI_API_KEY ve JWT_SECRET yaz
+python seed.py                # demo hoca + örnek ödev (bir kez)
 uvicorn app.main:app --reload
 
-# Frontend
+# Frontend (yeni terminal)
 cd frontend
 npm install
 npm run dev
+```
+
+- Demo hoca girişi (`seed.py`): `ayse.yilmaz@universite.edu.tr` / `sifre123`.
+  **Yalnızca geliştirme içindir**; gerçek kullanımda değiştirin.
+- `JWT_SECRET` varsayılan değerdeyken backend uyarı verir. Güçlü bir değer üretmek için:
+  `python -c "import secrets; print(secrets.token_urlsafe(48))"`
+- `GEMINI_API_KEY` olmadan sunucu açılır ve testler geçer; yapay zekâ çağrıları
+  503 döner. Kullanılabilir model adını `backend/tools/check_models.py` ile doğrulayın.
+- Mevcut bir `odev_degerlendirme.db` varsa açılışta şema otomatik güncellenir
+  (yeni kolonlar eklenir). Eski teslimlerin erişim kodu yoktur: öğrenci bunları açamaz,
+  hoca görebilir. Temiz başlamak isterseniz `.db` dosyasını silip `python seed.py` çalıştırın.
+
+## Öğrenci Erişim Kodu
+
+Ödev yüklenince ekranda bir **erişim kodu** gösterilir (yalnızca bir kez). Sonuç ve
+itirazlara bu kodla ulaşılır; kaybolursa hoca teslimi silip öğrenci yeniden yükler.
+
+## Testler
+
+```bash
+cd backend
+pytest        # 70+ test; gerçek Gemini çağrısı yapmaz (sahte gateway)
+cd ../frontend && npm run build
 ```
 
 ## Proje Durumu

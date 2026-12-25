@@ -54,5 +54,5 @@ class AppealMesajOut(BaseModel):
 
     model_config = {"from_attributes": True}
 
-    gonderen: str  # ogrenci | sistem
+    gonderen: str  # ogrenci | sistem | ogretmen
     icerik: str

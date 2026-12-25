@@ -13,6 +13,7 @@ Test izolasyonu kurallari:
    boylece testler birbirinin verisinden etkilenmez (flaky test onlenir).
 """
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -50,10 +51,38 @@ def temiz_veritabani():
     yield
 
 
+class OgrenciUyumluClient(TestClient):
+    """Ogrenci erisim kodunu testler icin otomatik yoneten TestClient.
+
+    - POST /submissions 201 donunce cevaptaki erisim_kodu kaydedilir.
+    - /submissions/{id}/... isteklerine, o teslimin kodu varsa X-Erisim-Kodu
+      basligi otomatik eklenir.
+    - Test, X-Erisim-Kodu basligini ELLE verirse (bos string dahil) dokunulmaz;
+      boylece 401/404 senaryolari acikca test edilebilir.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.kodlar: dict[int, str] = {}
+
+    def request(self, method, url, *args, **kwargs):
+        m = re.match(r"^/submissions/(\d+)/", str(url))
+        if m and int(m.group(1)) in self.kodlar:
+            basliklar = dict(kwargs.get("headers") or {})
+            if not any(k.lower() == "x-erisim-kodu" for k in basliklar):
+                basliklar["X-Erisim-Kodu"] = self.kodlar[int(m.group(1))]
+            kwargs["headers"] = basliklar
+        cevap = super().request(method, url, *args, **kwargs)
+        if method.upper() == "POST" and str(url) == "/submissions" and cevap.status_code == 201:
+            veri = cevap.json()
+            self.kodlar[veri["id"]] = veri["erisim_kodu"]
+        return cevap
+
+
 @pytest.fixture
 def client():
     """Lifespan'i tetikleyen (tablolari olusturan) TestClient."""
-    with TestClient(app) as c:
+    with OgrenciUyumluClient(app) as c:
         yield c
 
 

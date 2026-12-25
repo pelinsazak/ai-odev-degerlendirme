@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { tokeniAl, tokeniSil } from "./api";
+import {
+  erisimBasligi,
+  hatirlananKod,
+  koddanTeslimId,
+  koduHatirla,
+  tokeniAl,
+  tokeniSil,
+} from "./api";
 import GirisFormu from "./components/GirisFormu";
 import HocaPaneli from "./components/HocaPaneli";
 import ItirazSohbeti from "./components/ItirazSohbeti";
@@ -20,6 +27,8 @@ type YuklemeSonuc = {
   soyad: string;
   durum: string;
   cikarilan_metin: string | null;
+  /** Yalnizca yuklemede, BIR KEZ gelir */
+  erisim_kodu?: string;
 };
 
 /** Tek sorunun degerlendirmesi */
@@ -38,6 +47,7 @@ type SoruDegerlendirme = {
 type DegerlendirmeSonuc = {
   submission_id: number;
   durum: string;
+  kesinlesti?: boolean;
   toplam_puan: number;
   sorular: SoruDegerlendirme[];
 };
@@ -57,6 +67,10 @@ export default function App() {
     null,
   );
   const [degerlendirmeHata, setDegerlendirmeHata] = useState("");
+  const [erisimKodu, setErisimKodu] = useState("");
+  const [kodGirdi, setKodGirdi] = useState(hatirlananKod);
+  const [kodHata, setKodHata] = useState("");
+  const [kopyalandi, setKopyalandi] = useState(false);
   const [itirazAcik, setItirazAcik] = useState<number | null>(null);
   const [sekme, setSekme] = useState<"ogrenci" | "hoca">("ogrenci");
   // Hoca oturumu: localStorage'daki token'e gore baslat
@@ -67,18 +81,20 @@ export default function App() {
     setHocaGirisli(false);
   }
 
-  // Sayfa acilinca odev listesini backend'den cek
+  // Sayfa acilinca ve sekme degisince odev listesini backend'den cek
+  // (hoca yeni odev olusturduktan sonra ogrenci listesi guncel kalsin)
   useEffect(() => {
     fetch("/api/assignments")
       .then((r) => r.json())
       .then(setOdevler)
       .catch(() => setHata("Odev listesi alinamadi. Backend calisiyor mu?"));
-  }, []);
+  }, [sekme]);
 
   async function formuGonder(e: FormEvent) {
     e.preventDefault();
     setHata("");
     setSonuc(null);
+    setErisimKodu("");
     setDegerlendirme(null);
     setDegerlendirmeHata("");
 
@@ -108,7 +124,13 @@ export default function App() {
         return;
       }
 
-      setSonuc(await cevap.json());
+      const yeni: YuklemeSonuc = await cevap.json();
+      setSonuc(yeni);
+      if (yeni.erisim_kodu) {
+        setErisimKodu(yeni.erisim_kodu);
+        setKodGirdi(yeni.erisim_kodu);
+        koduHatirla(yeni.erisim_kodu);
+      }
     } catch {
       setHata("Sunucuya ulasilamadi.");
     } finally {
@@ -125,6 +147,7 @@ export default function App() {
     try {
       const cevap = await fetch(`/api/submissions/${sonuc.id}/evaluate`, {
         method: "POST",
+        headers: erisimBasligi(erisimKodu),
       });
 
       if (!cevap.ok) {
@@ -145,12 +168,58 @@ export default function App() {
   async function sonucuYenile() {
     if (!sonuc) return;
     try {
-      const cevap = await fetch(`/api/submissions/${sonuc.id}/result`);
+      const cevap = await fetch(`/api/submissions/${sonuc.id}/result`, {
+        headers: erisimBasligi(erisimKodu),
+      });
       if (cevap.ok) {
         setDegerlendirme(await cevap.json());
       }
     } catch {
       /* sonuc guncellenemedi -- kullanici sayfayi yenileyebilir */
+    }
+  }
+
+  /** Daha once alinan erisim koduyla sonucu ac */
+  async function sonucumuAc(e: FormEvent) {
+    e.preventDefault();
+    setKodHata("");
+    const kod = kodGirdi.trim();
+    const id = koddanTeslimId(kod);
+    if (id === null) {
+      setKodHata("Erisim kodu gecersiz gorunuyor.");
+      return;
+    }
+    try {
+      const cevap = await fetch(`/api/submissions/${id}/result`, {
+        headers: erisimBasligi(kod),
+      });
+      if (cevap.status === 409) {
+        // Teslim var ama henuz degerlendirilmemis
+        setSonuc({ id, ad: "", soyad: "", durum: "yuklendi", cikarilan_metin: null });
+        setErisimKodu(kod);
+        setDegerlendirme(null);
+        koduHatirla(kod);
+        return;
+      }
+      if (!cevap.ok) {
+        setKodHata("Bu kodla bir teslim bulunamadi.");
+        return;
+      }
+      setSonuc({ id, ad: "", soyad: "", durum: "degerlendirildi", cikarilan_metin: null });
+      setErisimKodu(kod);
+      setDegerlendirme(await cevap.json());
+      koduHatirla(kod);
+    } catch {
+      setKodHata("Sunucuya ulasilamadi.");
+    }
+  }
+
+  async function koduKopyala() {
+    try {
+      await navigator.clipboard.writeText(erisimKodu);
+      setKopyalandi(true);
+    } catch {
+      /* panoya erisilemedi: kullanici elle kopyalayabilir */
     }
   }
 
@@ -194,6 +263,7 @@ export default function App() {
           <GirisFormu onGiris={() => setHocaGirisli(true)} />
         )
       ) : (
+        <>
         <form className="kart" onSubmit={formuGonder}>
         <div className="satir">
           <label>
@@ -257,9 +327,26 @@ export default function App() {
 
         {hata && <div className="uyari hata">⚠️ {hata}</div>}
 
+        </form>
+
+        {(sonuc || degerlendirme) && (
+        <div className="kart">
         {sonuc && (
           <div className="uyari basari">
             ✅ Odev alindi! (ID: {sonuc.id})
+            {sonuc.erisim_kodu && (
+              <div className="uyari kod-kutusu">
+                <strong>🔑 Erisim kodunuz (sadece bir kez gosterilir):</strong>
+                <code>{sonuc.erisim_kodu}</code>
+                <button type="button" className="ikincil" onClick={koduKopyala}>
+                  {kopyalandi ? "Kopyalandi ✓" : "Kopyala"}
+                </button>
+                <small>
+                  Bu kodu kaydedin. Sonucunuza ve itirazlariniza yalnizca bu
+                  kodla ulasilir; kaybederseniz ogretmeninize basvurun.
+                </small>
+              </div>
+            )}
             <button
               type="button"
               className="ikincil"
@@ -280,6 +367,9 @@ export default function App() {
           <div className="degerlendirme">
             <h2>
               📊 Toplam Puan: {degerlendirme.toplam_puan} / {toplamMaxPuan}
+              {degerlendirme.kesinlesti && (
+                <span className="rozet"> ✔ Kesinlesti</span>
+              )}
             </h2>
             {degerlendirme.sorular.map((s) => (
               <div key={s.question_id} className="soru-karti">
@@ -297,6 +387,8 @@ export default function App() {
                   <p className="dogru">✅ {s.dogru_kisimlar}</p>
                 )}
                 {s.hatalar && <p className="yanlis">❌ {s.hatalar}</p>}
+                {!degerlendirme.kesinlesti &&
+                  s.itiraz_durumu !== "ogretmene_yonlendirildi" && (
                 <button
                   type="button"
                   className="itiraz-btn"
@@ -306,11 +398,13 @@ export default function App() {
                 >
                   {itirazAcik === s.question_id ? "Kapat" : "💬 Itiraz Et"}
                 </button>
+                )}
                 {itirazAcik === s.question_id && (
                   <ItirazSohbeti
                     submissionId={degerlendirme.submission_id}
                     questionId={s.question_id}
                     soruNo={s.soru_no}
+                    erisimKodu={erisimKodu}
                     onPuanGuncellendi={sonucuYenile}
                   />
                 )}
@@ -318,7 +412,30 @@ export default function App() {
             ))}
           </div>
         )}
-      </form>
+        </div>
+        )}
+
+        <form className="kart" onSubmit={sonucumuAc}>
+          <h2>🔑 Sonucumu Ac</h2>
+          <p className="ipucu">
+            Odevinizi yuklerken verilen erisim kodunu girerek sonucunuza ve
+            itirazlariniza daha sonra da ulasabilirsiniz.
+          </p>
+          <label>
+            Erisim kodu
+            <input
+              value={kodGirdi}
+              onChange={(e) => setKodGirdi(e.target.value)}
+              placeholder="12-abcdEFgh..."
+              autoComplete="off"
+            />
+          </label>
+          <button type="submit" className="ikincil">
+            Sonucumu Ac
+          </button>
+          {kodHata && <div className="uyari hata">⚠️ {kodHata}</div>}
+        </form>
+        </>
       )}
     </div>
   );

@@ -1,25 +1,30 @@
 """Hoca paneli API semalari.
 
-Hocanin gordurdugu uc sey:
+Hocanin gordurdugu ve yaptigi isler:
 1. Odevdeki tum teslimler + soru soru puanlar (teslim tablosu)
 2. Itiraz gecmisi (not_gecmisi denetim izi)
 3. Puanlari disa aktarma (CSV / Excel)
+4. Ogretmene yonlendirilen itirazlari onaylama/reddetme
+5. Elle puan duzeltme, notu kesinlestirme, teslim silme
 
 Not: Bu semalar YALNIZCA hoca arayuzune ozgu alanlari tasir;
 ogrenciye donen semalardan (evaluation.py) ayri tutulur.
 """
 from datetime import datetime
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class SoruPuanOut(BaseModel):
     """Teslim ozetindeki tek sorunun puan bilgisi."""
 
     question_id: int
+    evaluation_id: int | None = None  # degerlendirilmemis teslimde None
     soru_no: int
     puan: float | None = None  # degerlendirilmemis teslimde None
     max_puan: float
+    onerilen_puan: float | None = None  # yonlendirilen itirazda YZ onerisi
     itiraz_durumu: str  # acik | kapandi | ogretmene_yonlendirildi
     itiraz_turu_sayisi: int
 
@@ -32,6 +37,7 @@ class TeslimOzetOut(BaseModel):
     soyad: str
     ogrenci_no: str
     durum: str  # yuklendi | degerlendirildi
+    kesinlesti: bool = False
     toplam_puan: float | None = None
     max_toplam: float  # odevdeki tum sorularin max puan toplami
     olusturulma_zamani: datetime
@@ -52,3 +58,50 @@ class ItirazKaydiOut(BaseModel):
     gerekce: str | None = None
     ogrenci_argumani: str | None = None
     olusturulma_zamani: datetime
+
+
+class BekleyenItirazOut(BaseModel):
+    """Ogretmen onayi bekleyen (yonlendirilmis) itiraz."""
+
+    evaluation_id: int
+    submission_id: int
+    ogrenci_no: str
+    ad_soyad: str
+    soru_no: int
+    soru_metni: str
+    max_puan: float
+    mevcut_puan: float
+    onerilen_puan: float | None = None  # None: YZ somut puan onermedi
+    ogrenci_argumani: str | None = None
+    yz_mesaji: str | None = None
+    olusturulma_zamani: datetime | None = None
+
+
+class ItirazKararIn(BaseModel):
+    """Ogretmenin yonlendirilen itiraz hakkindaki karari."""
+
+    karar: Literal["onayla", "reddet"]
+    gerekce: str | None = Field(default=None, max_length=1000)
+
+
+class PuanDuzeltIn(BaseModel):
+    """Ogretmenin bir sorunun puanini elle belirlemesi."""
+
+    puan: float = Field(ge=0, le=1000)
+    gerekce: str = Field(min_length=5, max_length=1000)
+
+
+class PuanIslemOut(BaseModel):
+    """Puan/itiraz isleminin sonucu."""
+
+    evaluation_id: int
+    puan: float
+    toplam_puan: float | None = None
+    itiraz_durumu: str
+
+
+class KesinlestirOut(BaseModel):
+    """Toplu kesinlestirme sonucu."""
+
+    kesinlesen: int
+    atlanan: int  # degerlendirilmemis veya bekleyen itirazi olan teslimler

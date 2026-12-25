@@ -1,12 +1,12 @@
-# Çalışma zamanı bağımlılıkları
-fastapi
-uvicorn[standard]
-sqlalchemy
-pydantic
-pydantic-settings
-python-multipart
-google-genai
-pymupdf
-python-docx
-openpyxl
-pyjwt
+# Çalışma zamanı bağımlılıkları (alt sınırlar: kodun kullandığı API'ler için gereken sürümler)
+fastapi>=0.110
+uvicorn[standard]>=0.27
+sqlalchemy>=2.0
+pydantic>=2.5
+pydantic-settings>=2.1
+python-multipart>=0.0.9
+google-genai>=1.0
+pymupdf>=1.23
+python-docx>=1.0
+openpyxl>=3.1
+pyjwt>=2.8

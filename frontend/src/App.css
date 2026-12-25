@@ -383,3 +383,55 @@ pre {
   white-space: pre-wrap;
   font-size: 0.85rem;
 }
+
+/* --- ogretmen mesaji, erisim kodu, hoca paneli ekleri --- */
+.balon.ogretmen {
+  align-self: center;
+  background: #ede9fe;
+  color: #4c1d95;
+  border: 1px solid #c4b5fd;
+}
+
+.kod-kutusu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+  background: #fef9c3;
+  border: 1px solid #facc15;
+  color: #422006;
+}
+
+.kod-kutusu code {
+  display: block;
+  padding: 0.5rem;
+  background: #fff;
+  border-radius: 6px;
+  word-break: break-all;
+  user-select: all;
+}
+
+.ipucu {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+  opacity: 0.75;
+}
+
+.bekleyen-itirazlar {
+  margin: 1rem 0;
+  padding: 0.75rem;
+  border: 1px dashed #a78bfa;
+  border-radius: 8px;
+}
+
+.onay-kutusu {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.9rem;
+}
+
+button.tehlike {
+  color: #b91c1c;
+  border-color: #fca5a5;
+}

@@ -76,5 +76,7 @@ class DegerlendirmeSonucOut(BaseModel):
 
     submission_id: int
     durum: str
+    # Hoca notu onayladiysa True: not kesinlesti, itiraz suresi kapandi.
+    kesinlesti: bool = False
     toplam_puan: float
     sorular: list[SoruDegerlendirmeOut]

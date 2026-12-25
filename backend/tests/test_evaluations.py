@@ -127,7 +127,9 @@ def test_ayni_teslim_iki_kez_degerlendirilemez(client, ornek_odev, monkeypatch):
 
 
 def test_olmayan_teslim_404_doner(client):
-    cevap = client.post("/submissions/99999/evaluate")
+    cevap = client.post(
+        "/submissions/99999/evaluate", headers={"X-Erisim-Kodu": "99999-yanlis"}
+    )
     assert cevap.status_code == 404
 
 

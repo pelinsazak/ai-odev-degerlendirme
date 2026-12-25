@@ -13,17 +13,20 @@ Akiş:
      birlikte yazilir (ya hepsi, ya hicbiri).
 """
 import json
+import math
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.prompt_guvenligi import ogrenci_metnini_temizle
 from app.models import Evaluation, NotGecmisi, Question, Submission
 from app.schemas.evaluation import (
     DEGERLENDIRME_JSON_SEMASI,
     DegerlendirmeSonucOut,
     SoruDegerlendirmeOut,
 )
-from app.services.ai_gateway import AiGateway
+from app.services.ai_gateway import AiCiktiHatasi, AiGateway
 
 SISTEM_PROMPTU = """\
 Sen bir universitede adil ve titiz bir odev degerlendirme sistemisin.
@@ -74,6 +77,12 @@ class EvaluationService:
         ham = self.gateway.json_uret(SISTEM_PROMPTU, icerik, DEGERLENDIRME_JSON_SEMASI)
         sonuclar = self._dogrula_ve_tamamla(sorular, ham.get("degerlendirmeler", []))
 
+        # Yapay zeka cagrisi saniyeler surer: bu sirada ayni teslim baska bir
+        # istekle (cift tiklama) degerlendirilmis olabilir. Yazmadan once tekrar bak.
+        self.db.refresh(teslim)
+        if teslim.durum == "degerlendirildi":
+            raise ZatenDegerlendirilmisHatasi("Bu teslim zaten degerlendirilmis.")
+
         self._kaydet(teslim, sorular, sonuclar, ham)
         return self._cevap_olustur(teslim, sorular, sonuclar)
 
@@ -101,6 +110,8 @@ class EvaluationService:
     def _prompt_icerigi_olustur(
         self, sorular: list[Question], ogrenci_metni: str
     ) -> str:
+        # Ogrenci metni etiket kacisina karsi temizlenir (bkz. prompt_guvenligi).
+        ogrenci_metni = ogrenci_metnini_temizle(ogrenci_metni)
         bolumler = []
         for s in sorular:
             bolumler.append(
@@ -133,9 +144,16 @@ class EvaluationService:
             if soru is None:
                 continue  # bilinmeyen soru numarasi: yok say
 
-            puan = float(oge.get("puan", 0))
+            try:
+                puan = float(oge.get("puan", 0))
+            except (TypeError, ValueError):
+                puan = math.nan
+            if not math.isfinite(puan):
+                # Kullanilamayan puani sessizce 0 yapmak ogrenciye haksizlik olur;
+                # islemi durdur, ogrenci tekrar deneyebilsin (router 503 doner).
+                raise AiCiktiHatasi(f"Soru {soru_no} icin gecersiz puan dondu.")
             # Deterministik sinir: puan 0..max_puan disina cikamaz
-            puan = max(0.0, min(puan, soru.max_puan))
+            puan = round(max(0.0, min(puan, soru.max_puan)), 2)
 
             sonuclar[soru_no] = {
                 "soru_no": soru_no,
@@ -176,6 +194,7 @@ class EvaluationService:
                 submission_id=teslim.id,
                 question_id=soru.id,
                 puan=sonuc["puan"],
+                ilk_puan=sonuc["puan"],
                 dogru_kisimlar=sonuc["dogru_kisimlar"],
                 hatalar=sonuc["hatalar"],
                 geri_bildirim=sonuc["geri_bildirim"],
@@ -196,7 +215,12 @@ class EvaluationService:
 
         teslim.toplam_puan = sum(s["puan"] for s in sonuclar)
         teslim.durum = "degerlendirildi"
-        self.db.commit()
+        try:
+            self.db.commit()
+        except IntegrityError as e:
+            # Benzersiz indeks (teslim, soru): ayni anda baska istek yazdi.
+            self.db.rollback()
+            raise ZatenDegerlendirilmisHatasi("Bu teslim zaten degerlendirilmis.") from e
 
     def _cevap_olustur(
         self, teslim: Submission, sorular: list[Question], sonuclar: list[dict]
@@ -218,6 +242,7 @@ class EvaluationService:
         return DegerlendirmeSonucOut(
             submission_id=teslim.id,
             durum=teslim.durum,
+            kesinlesti=bool(teslim.kesinlesti),
             toplam_puan=teslim.toplam_puan,
             sorular=soru_sonuclari,
         )

@@ -10,7 +10,17 @@ SQLAlchemy 2.0 stili: Mapped[...] tip ipuclari + mapped_column.
 """
 from datetime import datetime
 
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, func
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -73,6 +83,10 @@ class Submission(Base):
     """Ogrencinin yukledigi odev (teslim)."""
 
     __tablename__ = "submissions"
+    # Ayni ogrenci ayni odevi ikinci kez teslim edemez (mukerrer teslim engeli).
+    __table_args__ = (
+        Index("uq_teslim_odev_ogrenci", "assignment_id", "ogrenci_no", unique=True),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     assignment_id: Mapped[int] = mapped_column(ForeignKey("assignments.id"))
@@ -85,6 +99,16 @@ class Submission(Base):
     # durum: "yuklendi" -> "degerlendirildi"
     durum: Mapped[str] = mapped_column(String(30), default="yuklendi")
     toplam_puan: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Ogrenci erisim kodunun SHA-256 ozeti. Kodun kendisi veritabaninda SAKLANMAZ
+    # (sadece yuklemede bir kez ogrenciye gosterilir). NULL: kodsuz eski kayit.
+    erisim_kodu_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Hoca notu onayladiginda True olur; sonrasinda itiraz alinmaz.
+    kesinlesti: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="0"
+    )
+    kesinlesme_zamani: Mapped[datetime | None] = mapped_column(
+        DateTime, nullable=True
+    )
     olusturulma_zamani: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.now()
     )
@@ -99,11 +123,22 @@ class Evaluation(Base):
     """Bir sorunun degerlendirme sonucu. Itiraz turu burada takip edilir."""
 
     __tablename__ = "evaluations"
+    # Bir teslimin bir sorusu icin tek degerlendirme satiri olabilir.
+    __table_args__ = (
+        Index(
+            "uq_degerlendirme_teslim_soru", "submission_id", "question_id", unique=True
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     submission_id: Mapped[int] = mapped_column(ForeignKey("submissions.id"))
     question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"))
     puan: Mapped[float] = mapped_column(Float)
+    # Yapay zekanin ILK verdigi puan: itirazlarda toplam artis bu puana gore
+    # sinirlanir (her tur kendi eski puanina gore degil). NULL: eski kayit.
+    ilk_puan: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # Itiraz ogretmene yonlendirildiginde yapay zekanin ONERDIGI (uygulanmamis) puan.
+    onerilen_puan: Mapped[float | None] = mapped_column(Float, nullable=True)
     dogru_kisimlar: Mapped[str | None] = mapped_column(Text, nullable=True)
     hatalar: Mapped[str | None] = mapped_column(Text, nullable=True)
     geri_bildirim: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -129,7 +164,7 @@ class AppealMessage(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     evaluation_id: Mapped[int] = mapped_column(ForeignKey("evaluations.id"))
-    # gonderen: "ogrenci" | "sistem"
+    # gonderen: "ogrenci" | "sistem" | "ogretmen"
     gonderen: Mapped[str] = mapped_column(String(20))
     icerik: Mapped[str] = mapped_column(Text)
     olusturulma_zamani: Mapped[datetime] = mapped_column(
@@ -152,6 +187,7 @@ class NotGecmisi(Base):
     submission_id: Mapped[int] = mapped_column(ForeignKey("submissions.id"))
     question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"))
     # aksiyon: ilk_degerlendirme | puan_guncelle | puan_koru | ogretmene_yonlendirildi
+    #          | ogretmen_onayladi | ogretmen_reddetti | ogretmen_duzeltme
     aksiyon: Mapped[str] = mapped_column(String(40))
     eski_puan: Mapped[float | None] = mapped_column(Float, nullable=True)
     yeni_puan: Mapped[float | None] = mapped_column(Float, nullable=True)
