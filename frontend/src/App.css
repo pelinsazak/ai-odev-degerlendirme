@@ -285,13 +285,6 @@ button:disabled:hover {
   gap: 1rem;
 }
 
-<<<<<<< HEAD
-=======
-.panel-baslik h2 {
-  margin: 0;
-  font-size: 1.15rem;
-}
-
 .panel-dugmeler {
   display: flex;
   align-items: center;
@@ -299,22 +292,27 @@ button:disabled:hover {
   flex-wrap: wrap;
 }
 
-.panel-dugmeler button.ikincil {
-  margin-top: 0;
-}
-
+/* Dosya secme alani, diger dugmelerle ayni gorunur */
 .dosya-dugmesi {
   position: relative;
-  padding: 0.7rem;
+  padding: 0.6rem 1.1rem;
   font-size: 1rem;
+  font-weight: 700;
   color: #fff;
-  background: #2563eb;
-  border-radius: 8px;
+  background: var(--ana);
+  border: 1px solid transparent;
+  border-radius: var(--yaricap);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.dosya-dugmesi:hover {
+  background: var(--ana-koyu);
 }
 
 .dosya-dugmesi:focus-within {
-  outline: 2px solid #1e3a8a;
+  outline: 2px solid var(--ana);
   outline-offset: 2px;
 }
 
@@ -326,7 +324,6 @@ button:disabled:hover {
   cursor: pointer;
 }
 
->>>>>>> 11f2b63e576ae8821f15d07e8a7f42671e9755ae
 .odev-formu {
   display: flex;
   flex-direction: column;
