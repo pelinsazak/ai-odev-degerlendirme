@@ -212,11 +212,28 @@ def test_ana_model_503_verirse_yedek_modele_dusulur(monkeypatch):
     assert "ana" in denenen and denenen[-1] == "yedek"
 
 
-def test_4xx_hata_yedek_modele_dusmez(monkeypatch):
+def test_429_kota_hatasi_yedek_modele_dusurur(monkeypatch):
     from app.services import ai_gateway
 
     class Kota(Exception):
         code = 429
+
+    monkeypatch.setattr(ai_gateway.settings, "gemini_model", "ana")
+    monkeypatch.setattr(ai_gateway.settings, "gemini_fallback_model", "yedek")
+
+    def fn(model):
+        if model == "ana":
+            raise Kota("gunluk kota")
+        return {"ok": True}
+
+    assert AiGateway()._modellerle_dene(fn) == {"ok": True}
+
+
+def test_4xx_hata_yedek_modele_dusmez(monkeypatch):
+    from app.services import ai_gateway
+
+    class Kota(Exception):
+        code = 400
 
     monkeypatch.setattr(ai_gateway.settings, "gemini_model", "ana")
     monkeypatch.setattr(ai_gateway.settings, "gemini_fallback_model", "yedek")

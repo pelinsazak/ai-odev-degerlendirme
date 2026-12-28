@@ -111,8 +111,9 @@ class AiGateway:
     def _modellerle_dene(self, fn):
         """Ana modelle dener; sunucu tarafli (5xx) hatada yedek modele duser.
 
-        4xx hatalar (gecersiz anahtar, kota, hatali istek) yedek modelle de
-        aynisi olacagi icin yedege dusulmez. fn(model) bir model adi alir.
+        429 (kota) da yedege dusurur: ucretsiz katmanda kota model basinadir.
+        Diger 4xx hatalar (gecersiz anahtar, hatali istek) yedekte de ayni olacagi
+        icin yedege dusulmez. fn(model) bir model adi alir.
         """
         ana = settings.gemini_model
         yedek = settings.gemini_fallback_model.strip()
@@ -123,7 +124,9 @@ class AiGateway:
         except Exception as e:
             e.denenen_model = ana  # log icin: hangi model basarisiz oldu
             kod = getattr(e, "code", None)
-            sunucu_hatasi = kod is None or kod >= 500
+            # 5xx: model yogun. 429: kota MODEL BASINA sayildigi icin yedek modelin
+            # hakki ayridir. Diger 4xx (gecersiz anahtar, hatali istek) yedekte de ayni olur.
+            sunucu_hatasi = kod is None or kod >= 500 or kod == 429
             if not yedek or yedek == ana or not sunucu_hatasi:
                 raise
             logger.warning(
