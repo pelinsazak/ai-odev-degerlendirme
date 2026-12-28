@@ -74,6 +74,13 @@ test("yukleme, puanlama, itiraz, hoca karari ve disa aktarma", async ({ page }) 
   await satir.getByRole("button", { name: "Kesinleştir" }).click();
   await expect(satir.getByText("kesinleşti")).toBeVisible();
 
+  // Zamanlar tarayicinin yerel saatiyle gorunur (sunucu UTC tutar)
+  await page.getByRole("button", { name: /İtiraz Geçmişi/ }).click();
+  const zaman = await page.locator(".itiraz-gecmisi tbody td").first().innerText();
+  const [, gun, ay, yil, saat, dakika] = /(\d+)\.(\d+)\.(\d+) (\d+):(\d+)/.exec(zaman)!.map(Number);
+  const farkMs = Date.now() - Date.UTC(yil, ay - 1, gun, saat - 3, dakika); // Istanbul = UTC+3
+  expect(Math.abs(farkMs)).toBeLessThan(5 * 60_000);
+
   let indirme = page.waitForEvent("download");
   await page.getByRole("button", { name: "CSV indir" }).click();
   const csv = await readFile(await (await indirme).path(), "utf-8");

@@ -10,10 +10,17 @@ Hocanin gordurdugu ve yaptigi isler:
 Not: Bu semalar YALNIZCA hoca arayuzune ozgu alanlari tasir;
 ogrenciye donen semalardan (evaluation.py) ayri tutulur.
 """
-from datetime import datetime
-from typing import Literal
+from datetime import datetime, timezone
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
+
+# Veritabani zamanlari UTC'dir ama dilim bilgisi tasimaz. Belirtilmezse tarayici
+# yerel saat sanir ve Turkiye'de 3 saat geri gosterir.
+UtcZaman = Annotated[
+    datetime,
+    AfterValidator(lambda z: z.replace(tzinfo=timezone.utc) if z.tzinfo is None else z),
+]
 
 
 class SoruPuanOut(BaseModel):
@@ -40,7 +47,7 @@ class TeslimOzetOut(BaseModel):
     kesinlesti: bool = False
     toplam_puan: float | None = None
     max_toplam: float  # odevdeki tum sorularin max puan toplami
-    olusturulma_zamani: datetime
+    olusturulma_zamani: UtcZaman
     sorular: list[SoruPuanOut]
 
 
@@ -57,7 +64,7 @@ class ItirazKaydiOut(BaseModel):
     yeni_puan: float | None = None
     gerekce: str | None = None
     ogrenci_argumani: str | None = None
-    olusturulma_zamani: datetime
+    olusturulma_zamani: UtcZaman
 
 
 class BekleyenItirazOut(BaseModel):
@@ -74,7 +81,7 @@ class BekleyenItirazOut(BaseModel):
     onerilen_puan: float | None = None  # None: YZ somut puan onermedi
     ogrenci_argumani: str | None = None
     yz_mesaji: str | None = None
-    olusturulma_zamani: datetime | None = None
+    olusturulma_zamani: UtcZaman | None = None
 
 
 class ItirazKararIn(BaseModel):

@@ -7,7 +7,7 @@ const FRONTEND = "http://127.0.0.1:5183";
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
-  use: { actionTimeout: 10_000, baseURL: FRONTEND, trace: "retain-on-failure" },
+  use: { actionTimeout: 10_000, baseURL: FRONTEND, timezoneId: "Europe/Istanbul", trace: "retain-on-failure" },
   webServer: [
     {
       // Sanal ortam etkin degilse PYTHON ile yorumlayici yolu verilebilir.
