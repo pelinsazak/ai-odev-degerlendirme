@@ -9,10 +9,13 @@ Her ogrenci dosyasi TEK yapay zeka istegi tuketir (tum sorular tek cagrida puanl
 
 Kullanim (backend klasorunden):
     python -m tools.mohler_odev_hazirla --csv mohler.csv --sorular 4 --ogrenci 5
+Cevaplar her soruda sabit tohumla karistirilir (--seed, varsayilan 42): ayni tohum
+ayni dosyalari uretir; ogrenciler sistematik olarak hep zayif/hep iyi cevap almaz.
 Sutun adlari farkliysa: --kolonlar soru,anahtar,cevap,puan
 """
 import argparse
 import csv
+import random
 from collections import OrderedDict
 from pathlib import Path
 
@@ -35,6 +38,7 @@ def main() -> int:
     ap.add_argument("--sorular", type=int, default=4, help="odevdeki soru sayisi")
     ap.add_argument("--ogrenci", type=int, default=5, help="ogrenci dosyasi sayisi")
     ap.add_argument("--cikti", default="mohler_odev")
+    ap.add_argument("--seed", type=int, default=42, help="cevaplari ogrencilere dagitma tohumu")
     a = ap.parse_args()
     soru_k, anahtar_k, cevap_k, puan_k = a.kolonlar.split(",")
 
@@ -54,12 +58,17 @@ def main() -> int:
     secilen = uygun[: a.sorular]
 
     # Her soruda cevaplari insan notuna gore siralayip puan araligini kapsayacak sekilde sec
+    # ve ogrencilere karistirarak dagit. Karistirilmazsa ogrenci_1 hep en dusuk, sonuncu hep
+    # en yuksek notlu cevabi alir; bu da toplam puandaki uyumu yapay olarak yukseltir.
+    rng = random.Random(a.seed)
     secimler = []
     for q, g in secilen:
         sirali = sorted(g["cevaplar"], key=lambda c: c[1])
         n = len(sirali)
         idx = [round(i * (n - 1) / max(a.ogrenci - 1, 1)) for i in range(a.ogrenci)]
-        secimler.append([sirali[i] for i in idx])
+        secilenler = [sirali[i] for i in idx]
+        rng.shuffle(secilenler)
+        secimler.append(secilenler)
 
     out = Path(a.cikti)
     out.mkdir(exist_ok=True)
