@@ -89,7 +89,7 @@ Hoca panelindeki **📂 Dosyadan Yükle** düğmesi, `.txt` ödev tanımıyla fo
 
 ```bash
 cd backend
-pytest        # 80 test; gerçek Gemini çağrısı yapmaz (sahte gateway)
+pytest        # 82 test; gerçek Gemini çağrısı yapmaz (sahte gateway)
 cd ../frontend && npm run build
 ```
 

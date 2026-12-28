@@ -21,7 +21,8 @@ class Settings(BaseSettings):
     # Google Gemini
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"
-    # Ana model gecici olarak yanit vermezse (5xx) denenecek yedek model; bos = yedek yok.
+    # Ana model yogunsa (5xx) veya kotasi dolduysa (429) sirayla denenecek yedekler,
+    # virgulle ayrilir; bos = yedek yok.
     gemini_fallback_model: str = "gemini-3.6-flash"
     # Bos birakilirsa modelin varsayilani kullanilir. Tutarli notlandirma icin
     # dusuk bir deger (ornegin 0.2) denenebilir; ancak bazi Gemini modelleri

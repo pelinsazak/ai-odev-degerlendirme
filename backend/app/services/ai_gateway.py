@@ -108,36 +108,38 @@ class AiGateway:
             time.sleep(bekleme)
             return self._cagri_yap(fn, deneme_kaldi - 1)
 
-    def _modellerle_dene(self, fn):
-        """Ana modelle dener; sunucu tarafli (5xx) hatada yedek modele duser.
+    @staticmethod
+    def _model_sirasi() -> list[str]:
+        """Ana model + virgulle ayrilmis yedekler (tekrarlar ve boslar atilir)."""
+        adlar = [settings.gemini_model, *settings.gemini_fallback_model.split(",")]
+        return list(dict.fromkeys(ad.strip() for ad in adlar if ad.strip()))
 
-        429 (kota) da yedege dusurur: ucretsiz katmanda kota model basinadir.
-        Diger 4xx hatalar (gecersiz anahtar, hatali istek) yedekte de ayni olacagi
-        icin yedege dusulmez. fn(model) bir model adi alir.
+    def _modellerle_dene(self, fn):
+        """Modelleri sirayla dener: once ana model, sonra yedekler.
+
+        Siradaki modele gecilen hatalar: 5xx/ag (yogunluk), 429 (ucretsiz katmanda
+        kota MODEL BASINADIR) ve 404 (model adi yok). Diger 4xx hatalar (gecersiz
+        anahtar, hatali istek) her modelde ayni olacagi icin hemen firlatilir.
+
+        Yedegi olan model TEK kez denenir ki ogrenci dakikalarca beklemesin;
+        bekleyip yeniden deneme yalnizca son modelde yapilir. fn(model) bir model adi alir.
         """
-        ana = settings.gemini_model
-        yedek = settings.gemini_fallback_model.strip()
-        try:
-            return self._cagri_yap(lambda: fn(ana))
-        except AiServisiHatasi:
-            raise
-        except Exception as e:
-            e.denenen_model = ana  # log icin: hangi model basarisiz oldu
-            kod = getattr(e, "code", None)
-            # 5xx: model yogun. 429: kota MODEL BASINA sayildigi icin yedek modelin
-            # hakki ayridir. Diger 4xx (gecersiz anahtar, hatali istek) yedekte de ayni olur.
-            sunucu_hatasi = kod is None or kod >= 500 or kod == 429
-            if not yedek or yedek == ana or not sunucu_hatasi:
-                raise
-            logger.warning(
-                "Ana model (%s) yanit vermedi (kod=%s); yedek model deneniyor: %s",
-                ana, kod, yedek,
-            )
+        modeller = self._model_sirasi()
+        for sira, model in enumerate(modeller):
+            son = sira == len(modeller) - 1
             try:
-                return self._cagri_yap(lambda: fn(yedek))
-            except Exception as e2:
-                e2.denenen_model = yedek
+                return self._cagri_yap(lambda: fn(model), MAX_DENEME if son else 1)
+            except AiServisiHatasi:
                 raise
+            except Exception as e:
+                e.denenen_model = model  # log icin: hangi model basarisiz oldu
+                kod = getattr(e, "code", None)
+                if son or not (kod is None or kod >= 500 or kod in (404, 429)):
+                    raise
+                logger.warning(
+                    "Model (%s) yanit vermedi (kod=%s); yedek model deneniyor: %s",
+                    model, kod, modeller[sira + 1],
+                )
 
     @staticmethod
     def _hatayi_kaydet(e: Exception) -> None:

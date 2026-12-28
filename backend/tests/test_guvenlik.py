@@ -209,7 +209,48 @@ def test_ana_model_503_verirse_yedek_modele_dusulur(monkeypatch):
         return {"ok": True}
 
     assert AiGateway()._modellerle_dene(fn) == {"ok": True}
-    assert "ana" in denenen and denenen[-1] == "yedek"
+    # Yedek varken ana model bekletmeden tek kez denenir.
+    assert denenen == ["ana", "yedek"]
+
+
+def test_yedek_modeller_sirayla_denenir(monkeypatch):
+    from app.services import ai_gateway
+
+    class Hata(Exception):
+        def __init__(self, code):
+            self.code = code
+
+    monkeypatch.setattr(ai_gateway.settings, "gemini_model", "ana")
+    monkeypatch.setattr(ai_gateway.settings, "gemini_fallback_model", "yok, ana, dolu ,son,")
+    monkeypatch.setattr(ai_gateway.time, "sleep", lambda s: None)
+    denenen = []
+    kodlar = {"ana": [503], "yok": [404], "dolu": [429], "son": [503, 504]}
+
+    def fn(model):
+        denenen.append(model)
+        if kodlar[model]:
+            raise Hata(kodlar[model].pop(0))
+        return {"ok": True}
+
+    assert AiGateway()._modellerle_dene(fn) == {"ok": True}
+    assert denenen == ["ana", "yok", "dolu", "son", "son", "son"]
+
+
+def test_yedek_yoksa_ana_model_yeniden_denenir(monkeypatch):
+    from app.services import ai_gateway
+
+    monkeypatch.setattr(ai_gateway.settings, "gemini_model", "ana")
+    monkeypatch.setattr(ai_gateway.settings, "gemini_fallback_model", "")
+    monkeypatch.setattr(ai_gateway.time, "sleep", lambda s: None)
+    denenen = []
+
+    def fn(model):
+        denenen.append(model)
+        raise _Sunucu503("yogun")
+
+    with pytest.raises(_Sunucu503):
+        AiGateway()._modellerle_dene(fn)
+    assert denenen == ["ana"] * 3
 
 
 def test_429_kota_hatasi_yedek_modele_dusurur(monkeypatch):
