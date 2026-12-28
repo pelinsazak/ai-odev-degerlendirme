@@ -10,7 +10,8 @@ Etiket eslemesi (yapay zeka puani -> tahmin):
     0.5 <= puan < 1.5 -> partial
     puan < 0.5   -> incorrect   (contradictory + irrelevant + non_domain)
 
-Uygulamanin GERCEK akisi (yukleme -> degerlendirme) gecici veritabaniyla calisir.
+Uygulamanin GERCEK akisi gecici veritabaniyla calisir; kota biterse ayni komut
+kaldigi yerden surer (bkz. olcum_ortak.py).
 KOTA: bir ogrenci dosyasi birden cok soruyu icerir ve TEK istek tuketir.
 Istek sayisi = --ogrenci. Etiketli cevap sayisi = --sorular x --ogrenci.
 
@@ -23,18 +24,11 @@ Kullanim:
 """
 import argparse
 import csv
-import os
 import random
 import sys
-import tempfile
-import time
 from collections import Counter, OrderedDict
-from pathlib import Path
 
-_GECICI = tempfile.mkdtemp(prefix="scientsbank_olcum_")
-os.environ["DATABASE_URL"] = f"sqlite:///{Path(_GECICI, 'olcum.db').as_posix()}"
-os.environ["UPLOAD_DIR"] = str(Path(_GECICI, "uploads"))
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from tools import olcum_ortak  # app'ten once: ortam degiskenlerini ayarlar
 
 ETIKET_ADLARI = ["correct", "contradictory", "partially_correct_incomplete", "irrelevant", "non_domain"]
 MAX_PUAN = 2.0
@@ -94,6 +88,8 @@ def main() -> int:
     ap.add_argument("--cikti", default="scientsbank_sonuc.csv")
     a = ap.parse_args()
 
+    if not a.csv and not a.sahte:
+        ap.error("--csv gerekli (Gemini'siz deneme icin --sahte)")
     if a.sahte and not a.csv:
         sahte_veri = {}
         for qi in range(a.sorular):
@@ -110,76 +106,26 @@ def main() -> int:
     rng = random.Random(a.tohum)
     secilen = rng.sample(uygun, a.sorular)
 
-    # ogrenci j, soru i icin etiket: DONGU[(i + j) % 4]
-    ogrenciler = []  # [(dosya_metni, [(soru_no, gercek_etiket)])]
+    # ogrenci j, soru i icin etiket: DONGU[(i + j) % 4]. Ayni cevap, o etikette baska
+    # cevap kaldigi surece iki kez secilmez.
+    havuz = [{e: rng.sample(c, len(c)) for e, c in g["cevaplar"].items()} for _, g in secilen]
+    ogrenciler, etiketler = [], {}
     for j in range(a.ogrenci):
-        satirlar, etiketler = [], []
-        for i, (q, g) in enumerate(secilen):
+        cevaplar = []
+        for i in range(a.sorular):
             etiket = DONGU[(i + j) % len(DONGU)]
-            satirlar.append(f"{i + 1}. {rng.choice(g['cevaplar'][etiket])}\n")
-            etiketler.append((i + 1, etiket))
-        ogrenciler.append(("\n".join(satirlar), etiketler))
+            secenek = havuz[i][etiket]
+            cevaplar.append(secenek[(j // len(DONGU)) % len(secenek)])
+            etiketler[(j + 1, i + 1)] = etiket
+        ogrenciler.append(cevaplar)
 
-    from fastapi.testclient import TestClient
-
-    from app.core.security import sifre_hashle
-    from app.db.session import SessionLocal
-    from app.main import app
-    from app.models import Assignment, Question, Teacher
-
-    if a.sahte:
-        from app.routers import evaluations
-
-        class Sahte:
-            def json_uret(self, s, i, sema):
-                return {"degerlendirmeler": [
-                    {"soru_no": n, "puan": 1, "dogru_kisimlar": "-", "hatalar": "-", "geri_bildirim": "sahte"}
-                    for n in range(1, a.sorular + 1)]}
-
-        evaluations.AiGateway = lambda: Sahte()
-
-    sonuc, hatalar = [], 0
-    with TestClient(app) as client, SessionLocal() as db:
-        hoca = Teacher(ad_soyad="Olcum", email="olcum@x.y", password_hash=sifre_hashle("x"))
-        db.add(hoca)
-        db.flush()
-        odev = Assignment(teacher_id=hoca.id, baslik="SciEntsBank olcum")
-        db.add(odev)
-        db.flush()
-        for i, (q, g) in enumerate(secilen, 1):
-            db.add(Question(assignment_id=odev.id, sira=i, soru_metni=q, cevap_anahtari=g["ref"], rubrik=RUBRIK, max_puan=MAX_PUAN))
-        db.commit()
-        odev_id = odev.id
-
-        for n, (metin, etiketler) in enumerate(ogrenciler, 1):
-            yuk = client.post(
-                "/submissions",
-                data={"assignment_id": odev_id, "ad": "Ogrenci", "soyad": str(n), "ogrenci_no": str(n)},
-                files={"dosya": ("c.txt", metin.encode("utf-8"), "text/plain")},
-            )
-            if yuk.status_code != 201:
-                print(f"[{n}] yukleme hatasi {yuk.status_code}: {yuk.text[:120]}")
-                hatalar += 1
-                continue
-            tid, kod = yuk.json()["id"], yuk.json()["erisim_kodu"]
-            print(f"[{n}/{len(ogrenciler)}] Gemini'ye gonderiliyor ({len(etiketler)} soru, tek istek)...", flush=True)
-            basla = time.time()
-            try:
-                r = client.post(f"/submissions/{tid}/evaluate", headers={"X-Erisim-Kodu": kod})
-            except KeyboardInterrupt:
-                print("\nDurduruldu (Ctrl+C). Simdiye kadarki sonuclar ozetleniyor.")
-                break
-            if r.status_code != 200:
-                print(f"[{n}] degerlendirme hatasi {r.status_code} ({time.time() - basla:.0f} sn): {r.json().get('detail', '')[:120]}")
-                hatalar += 1
-                continue
-            puanlar = {s["soru_no"]: s["puan"] for s in r.json()["sorular"]}
-            for soru_no, etiket in etiketler:
-                p = puanlar.get(soru_no, 0.0)
-                sonuc.append((n, soru_no, etiket, p, gercek_grup(etiket), tahmin_et(p)))
-            ozet = " ".join(f"S{sn}:{puanlar.get(sn, 0):g}" for sn, _ in etiketler)
-            print(f"[{n}] {ozet}  ({time.time() - basla:.0f} sn)")
-            time.sleep(a.bekleme)
+    puanlar, tamam = olcum_ortak.puanlat(
+        [(q, g["ref"], RUBRIK, MAX_PUAN) for q, g in secilen], ogrenciler, a.cikti, a.bekleme, a.sahte
+    )
+    sonuc = [
+        (n, no, e, puanlar[(n, no)], gercek_grup(e), tahmin_et(puanlar[(n, no)]))
+        for (n, no), e in etiketler.items() if (n, no) in puanlar
+    ]
 
     if not sonuc:
         print("Hic sonuc alinamadi (Gemini hatasi/kota?). Yukaridaki hata satirlarina bakin.")
@@ -188,10 +134,18 @@ def main() -> int:
     N = len(sonuc)
     dogru3 = sum(1 for r in sonuc if r[4] == r[5])
     dogru2 = sum(1 for r in sonuc if (r[4] == "correct") == (r[5] == "correct"))
-    print(f"\nEtiketli cevap: {N}  (hata: {hatalar})")
+    print(f"\nEtiketli cevap: {N}  ")
     print(f"3 sinif dogrulugu (correct / partial / incorrect): %{dogru3 / N * 100:.0f}")
     print(f"2 sinif dogrulugu (correct / correct-degil):        %{dogru2 / N * 100:.0f}")
     gruplar_ = ["correct", "partial", "incorrect"]
+    en_sik = Counter(r[4] for r in sonuc).most_common(1)[0]
+    print(f"Hep '{en_sik[0]}' denseydi 3 sinif dogrulugu:     %{en_sik[1] / N * 100:.0f}")
+    f1ler = []
+    for g in gruplar_:
+        tp = sum(r[4] == g and r[5] == g for r in sonuc)
+        toplam = sum(r[4] == g for r in sonuc) + sum(r[5] == g for r in sonuc)
+        f1ler.append(2 * tp / toplam if toplam else 0.0)
+    print(f"Makro F1 (3 sinif): {sum(f1ler) / len(f1ler):.2f}")
     print("\nKarisiklik matrisi (satir: gercek, sutun: yapay zeka tahmini)")
     print(f"{'':<12}" + "".join(f"{g:>11}" for g in gruplar_))
     sayac = Counter((r[4], r[5]) for r in sonuc)
@@ -208,7 +162,7 @@ def main() -> int:
         w.writerow(["ogrenci", "soru", "gercek_etiket", "yz_puani", "gercek_grup", "yz_tahmini"])
         w.writerows(sonuc)
     print(f"\nAyrintilar: {a.cikti}")
-    return 0
+    return 0 if tamam else 2
 
 
 if __name__ == "__main__":
