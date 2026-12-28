@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import {
+  OTURUM_BITTI,
   erisimBasligi,
   hatirlananKod,
   koddanTeslimId,
@@ -11,6 +12,7 @@ import {
 import GirisFormu from "./components/GirisFormu";
 import HocaPaneli from "./components/HocaPaneli";
 import ItirazSohbeti from "./components/ItirazSohbeti";
+import { taslagiSil } from "./odevTaslagi";
 import "./App.css";
 
 /** Backend'den donen odev ozeti */
@@ -76,10 +78,23 @@ export default function App() {
   // Hoca oturumu: localStorage'daki token'e gore baslat
   const [hocaGirisli, setHocaGirisli] = useState(() => tokeniAl() !== null);
 
+  const [oturumBitti, setOturumBitti] = useState(false);
+
   function cikisYap() {
     tokeniSil();
+    taslagiSil();
     setHocaGirisli(false);
   }
+
+  // Sunucu oturumu reddederse (sure doldu vb.) giris ekranina don
+  useEffect(() => {
+    function oturumuKapat() {
+      setHocaGirisli(false);
+      setOturumBitti(true);
+    }
+    window.addEventListener(OTURUM_BITTI, oturumuKapat);
+    return () => window.removeEventListener(OTURUM_BITTI, oturumuKapat);
+  }, []);
 
   // Sayfa acilinca ve sekme degisince odev listesini backend'den cek
   // (hoca yeni odev olusturduktan sonra ogrenci listesi guncel kalsin)
@@ -260,7 +275,13 @@ export default function App() {
         hocaGirisli ? (
           <HocaPaneli />
         ) : (
-          <GirisFormu onGiris={() => setHocaGirisli(true)} />
+          <GirisFormu
+            oturumBitti={oturumBitti}
+            onGiris={() => {
+              setOturumBitti(false);
+              setHocaGirisli(true);
+            }}
+          />
         )
       ) : (
         <>

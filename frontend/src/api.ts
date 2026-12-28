@@ -2,6 +2,9 @@
 
 const TOKEN_ANAHTARI = "hoca_token";
 
+/** Sunucu oturumu reddedince (401) window uzerinde yayinlanan olay. */
+export const OTURUM_BITTI = "hoca-oturumu-bitti";
+
 export function tokeniAl(): string | null {
   return localStorage.getItem(TOKEN_ANAHTARI);
 }
@@ -30,7 +33,13 @@ export async function apiIstek(
   if (token) {
     basliklar["Authorization"] = `Bearer ${token}`;
   }
-  return fetch(url, { ...secenekler, headers: basliklar });
+  const cevap = await fetch(url, { ...secenekler, headers: basliklar });
+  // Bu arada yeniden giris yapildiysa yeni token'a dokunma.
+  if (cevap.status === 401 && token && tokeniAl() === token) {
+    tokeniSil();
+    window.dispatchEvent(new Event(OTURUM_BITTI));
+  }
+  return cevap;
 }
 
 /** Ogrenci erisim kodu basligi (teslim sahibini dogrular). */

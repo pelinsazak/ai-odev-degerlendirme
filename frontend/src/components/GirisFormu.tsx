@@ -5,6 +5,8 @@ import { tokeniKaydet } from "../api";
 type Props = {
   /** Basarili giris sonrasi ust bilesene haber ver */
   onGiris: () => void;
+  /** Onceki oturum sunucu tarafindan reddedildiyse aciklama gosterilir */
+  oturumBitti?: boolean;
 };
 
 /**
@@ -12,7 +14,7 @@ type Props = {
  * Basarili girisde JWT token localStorage'a kaydedilir ve
  * hoca paneli gorunur hale gelir.
  */
-export default function GirisFormu({ onGiris }: Props) {
+export default function GirisFormu({ onGiris, oturumBitti }: Props) {
   const [email, setEmail] = useState("");
   const [sifre, setSifre] = useState("");
   const [hata, setHata] = useState("");
@@ -51,6 +53,13 @@ export default function GirisFormu({ onGiris }: Props) {
       <p className="soluk">
         Hoca paneline erismek icin e-posta ve sifrenizle giris yapin.
       </p>
+
+      {oturumBitti && (
+        <div className="uyari hata">
+          ⏱️ Oturumunuzun süresi doldu, lütfen yeniden giriş yapın. Yazdığınız
+          ödev formu korunur.
+        </div>
+      )}
 
       <form className="odev-formu" onSubmit={girisYap}>
         <label>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
 import { apiIstek } from "../api";
 import { odevDosyasiniOku } from "../odevDosyasi";
+import { taslagiAl, taslagiSakla } from "../odevTaslagi";
 
 /** Odev ozeti */
 type Odev = {
@@ -126,14 +127,20 @@ export default function HocaPaneli() {
   const [yukleniyor, setYukleniyor] = useState(false);
 
   // Yeni odev formu durumu
-  const [formAcik, setFormAcik] = useState(false);
-  const [baslik, setBaslik] = useState("");
-  const [aciklama, setAciklama] = useState("");
-  const [sorular, setSorular] = useState<SoruTaslak[]>([bosSoru()]);
+  const [taslak] = useState(taslagiAl);
+  const [formAcik, setFormAcik] = useState(taslak !== null);
+  const [baslik, setBaslik] = useState(taslak?.baslik ?? "");
+  const [aciklama, setAciklama] = useState(taslak?.aciklama ?? "");
+  const [sorular, setSorular] = useState<SoruTaslak[]>(taslak?.sorular ?? [bosSoru()]);
   const [formHata, setFormHata] = useState("");
   const [dosyaHata, setDosyaHata] = useState("");
   const [formMesaj, setFormMesaj] = useState("");
   const [kaydediliyor, setKaydediliyor] = useState(false);
+
+  // Kaydedilmemis formu sakla (kayittan sonra form bosalinca taslak da silinir)
+  useEffect(() => {
+    taslagiSakla({ baslik, aciklama, sorular });
+  }, [baslik, aciklama, sorular]);
 
   // Sayfa acilinca odev listesini cek (ogrenci formuyla ayni acik uc)
   useEffect(() => {

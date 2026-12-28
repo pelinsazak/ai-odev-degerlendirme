@@ -89,9 +89,32 @@ Hoca panelindeki **📂 Dosyadan Yükle** düğmesi, `.txt` ödev tanımıyla fo
 
 ```bash
 cd backend
-pytest        # 70+ test; gerçek Gemini çağrısı yapmaz (sahte gateway)
+pytest        # 80 test; gerçek Gemini çağrısı yapmaz (sahte gateway)
 cd ../frontend && npm run build
 ```
+
+Uçtan uca testler (tarayıcıda yükleme → puanlama → itiraz → hoca kararı → dışa aktarma)
+geçici veritabanı ve sahte yapay zekâ kullanır; backend sanal ortamı etkinken:
+
+```bash
+cd frontend
+npm install
+npx playwright install chromium   # bir kez
+npm run e2e
+```
+
+## Puanlama Ölçümü
+
+Yapay zekâ puanlarını insan notlarıyla karşılaştırır (gerçek Gemini çağrısı yapar):
+
+```bash
+cd backend
+python -m tools.mohler_olcum --csv mohler.csv --sorular 10 --ogrenci 20 --cikti mohler_200.csv
+```
+
+İstek sayısı `--ogrenci` kadardır; kota biterse aynı komut kaldığı yerden sürer.
+Veri: [MohlerASAG](https://huggingface.co/datasets/nkazi/MohlerASAG) ·
+SciEntsBank için `tools.scientsbank_olcum`.
 
 ## Proje Durumu
 
@@ -101,4 +124,5 @@ cd ../frontend && npm run build
 - [x] Gemini değerlendirme motoru (structured output)
 - [x] İtiraz chatbotu + güvenlik katmanları
 - [x] Hoca paneli (puan tablosu, itiraz geçmişi, CSV/Excel dışa aktarma)
-- [ ] Uçtan uca testler + demo dokümantasyonu
+- [x] Uçtan uca testler
+- [ ] Demo dokümantasyonu
