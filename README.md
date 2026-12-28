@@ -78,6 +78,13 @@ npm run dev
 Ödev yüklenince ekranda bir **erişim kodu** gösterilir (yalnızca bir kez). Sonuç ve
 itirazlara bu kodla ulaşılır; kaybolursa hoca teslimi silip öğrenci yeniden yükler.
 
+## Ödevi Dosyadan Yükleme
+
+Hoca panelindeki **📂 Dosyadan Yükle** düğmesi, `.txt` ödev tanımıyla formu doldurur;
+ödev ancak **Odevi Kaydet**'e basınca oluşur. Örnek: `frontend/public/ornek_odev.txt`
+(formdan da indirilebilir). Her soru `--- SORU 1 ---` satırıyla başlar ve
+`Soru metni:`, `Cevap anahtari:`, `Rubrik:`, `Max puan:` alanlarını içerir.
+
 ## Testler
 
 ```bash

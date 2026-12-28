@@ -48,6 +48,40 @@
   font-size: 1.15rem;
 }
 
+.panel-dugmeler {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.panel-dugmeler button.ikincil {
+  margin-top: 0;
+}
+
+.dosya-dugmesi {
+  position: relative;
+  padding: 0.7rem;
+  font-size: 1rem;
+  color: #fff;
+  background: #2563eb;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.dosya-dugmesi:focus-within {
+  outline: 2px solid #1e3a8a;
+  outline-offset: 2px;
+}
+
+/* Klavyeyle erisilebilir kalsin diye display:none yerine gorunmez yapilir. */
+.dosya-dugmesi input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 .odev-formu {
   display: flex;
   flex-direction: column;
