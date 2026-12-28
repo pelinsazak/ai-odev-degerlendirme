@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     # dusuk bir deger (ornegin 0.2) denenebilir; ancak bazi Gemini modelleri
     # varsayilan sicaklikta en iyi calisir. Degistirmeden once olcum yapin.
     gemini_temperature: float | None = None
+    # Tek istegin zaman asimi (sn). Olcum betikleri bunu yukseltir.
+    gemini_zaman_asimi_sn: int = 60
 
     # Yuklenen dosyalarin kaydedilecegi klasor
     upload_dir: str = "uploads"

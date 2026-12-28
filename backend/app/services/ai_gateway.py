@@ -71,7 +71,7 @@ class AiGateway:
                 )
             self._client = genai.Client(
                 api_key=settings.gemini_api_key,
-                http_options={"timeout": 60_000},
+                http_options={"timeout": settings.gemini_zaman_asimi_sn * 1000},
             )
         return self._client
 

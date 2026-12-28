@@ -18,10 +18,13 @@ _GECICI = tempfile.mkdtemp(prefix="olcum_")
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(_GECICI, 'olcum.db').as_posix()}"
 os.environ["UPLOAD_DIR"] = str(Path(_GECICI, "uploads"))
 os.environ["GEMINI_FALLBACK_MODEL"] = ""
+# Cok sorulu istekler yogun saatlerde 60 sn sinirina takilip 504 aliyor.
+os.environ["GEMINI_ZAMAN_ASIMI_SN"] = "180"
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-# Ust uste bu kadar hatadan sonra durulur (buyuk olasilikla kota bitmistir).
-MAX_ARDISIK_HATA = 2
+# Ust uste bu kadar hatadan sonra durulur (kota bitmis veya model uzun sure yogun).
+MAX_ARDISIK_HATA = 3
+HATA_BEKLEME_SN = 60
 # EvaluationService'in, modelin atladigi soruya yazdigi aciklama.
 ATLANAN_SORU = "Cevap tespit edilemedi."
 
@@ -116,8 +119,11 @@ def puanlat(sorular, ogrenciler, cikti, bekleme=2.0, sahte=False):
                     print(f"[{n}] hata {r.status_code}: {str(r.json().get('detail', ''))[:200]}")
                     ardisik += 1
                     if ardisik >= MAX_ARDISIK_HATA:
-                        print("Ust uste hata: kota bitmis olabilir, duruluyor.")
+                        print("Ust uste hata, duruluyor. Nedeni yukaridaki kod= degerinde: 429 kota, 503/504 yogunluk.")
                         break
+                    if bekleme > 0:
+                        print(f"{HATA_BEKLEME_SN} sn beklenip siradaki ogrenciye geciliyor...", flush=True)
+                        time.sleep(HATA_BEKLEME_SN)
                     continue
                 ardisik = 0
                 kayit["puanlar"][str(n)] = {
