@@ -285,6 +285,48 @@ button:disabled:hover {
   gap: 1rem;
 }
 
+<<<<<<< HEAD
+=======
+.panel-baslik h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.panel-dugmeler {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.panel-dugmeler button.ikincil {
+  margin-top: 0;
+}
+
+.dosya-dugmesi {
+  position: relative;
+  padding: 0.7rem;
+  font-size: 1rem;
+  color: #fff;
+  background: #2563eb;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.dosya-dugmesi:focus-within {
+  outline: 2px solid #1e3a8a;
+  outline-offset: 2px;
+}
+
+/* Klavyeyle erisilebilir kalsin diye display:none yerine gorunmez yapilir. */
+.dosya-dugmesi input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+>>>>>>> 11f2b63e576ae8821f15d07e8a7f42671e9755ae
 .odev-formu {
   display: flex;
   flex-direction: column;

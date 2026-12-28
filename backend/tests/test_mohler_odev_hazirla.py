@@ -35,6 +35,18 @@ def test_puanlar_ogrenci_dosyalariyla_eslesir(monkeypatch, tmp_path):
         assert satir[-1] == sum(satir[:-1])
 
 
+def test_odev_tanimi_panelden_yuklenebilir_bicimdedir(monkeypatch, tmp_path):
+    _calistir(monkeypatch, tmp_path, "a", "--baslik", "Deneme")
+    satirlar = (tmp_path / "a" / "odev_tanimi.txt").read_text(encoding="utf-8").splitlines()
+    assert satirlar[0] == "Baslik: Deneme"
+    for s in range(SORU):
+        i = satirlar.index(f"--- SORU {s + 1} ---")
+        assert satirlar[i + 1] == f"Soru metni: Soru {s}"
+        assert satirlar[i + 2] == f"Cevap anahtari: Anahtar {s}"
+        assert satirlar[i + 3].startswith("Rubrik: ")
+        assert satirlar[i + 4] == "Max puan: 5"
+
+
 def test_cevaplar_nota_gore_sirali_dagitilmaz(monkeypatch, tmp_path):
     puanlar, _ = _calistir(monkeypatch, tmp_path, "a")
     sutunlar = [[satir[s] for satir in puanlar] for s in range(SORU)]

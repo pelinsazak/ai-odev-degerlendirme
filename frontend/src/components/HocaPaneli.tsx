@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import type { ChangeEvent, FormEvent } from "react";
 import { apiIstek } from "../api";
+import { odevDosyasiniOku } from "../odevDosyasi";
 
 /** Odev ozeti */
 type Odev = {
@@ -130,6 +131,7 @@ export default function HocaPaneli() {
   const [aciklama, setAciklama] = useState("");
   const [sorular, setSorular] = useState<SoruTaslak[]>([bosSoru()]);
   const [formHata, setFormHata] = useState("");
+  const [dosyaHata, setDosyaHata] = useState("");
   const [formMesaj, setFormMesaj] = useState("");
   const [kaydediliyor, setKaydediliyor] = useState(false);
 
@@ -298,9 +300,40 @@ export default function HocaPaneli() {
     setSeciliOdevId(id);
   }
 
+  /** Bilgisayardan secilen .txt odev tanimiyla formu doldurur (kaydetmez). */
+  async function dosyadanYukle(e: ChangeEvent<HTMLInputElement>) {
+    const girdi = e.target;
+    const dosya = girdi.files?.[0];
+    if (!dosya) return;
+    setFormHata("");
+    setDosyaHata("");
+    setFormMesaj("");
+    try {
+      const odev = await odevDosyasiniOku(dosya);
+      const formDolu =
+        baslik.trim() !== "" ||
+        aciklama.trim() !== "" ||
+        sorular.some((s) => s.soru_metni || s.cevap_anahtari || s.rubrik);
+      if (formDolu && !window.confirm("Formdaki bilgiler dosyadakilerle degistirilsin mi?"))
+        return;
+      setBaslik(odev.baslik);
+      setAciklama(odev.aciklama);
+      setSorular(odev.sorular);
+      setFormMesaj(
+        `${dosya.name}: ${odev.sorular.length} soru yuklendi. Kontrol edip "Odevi Kaydet"e basin.`,
+      );
+    } catch (err) {
+      setDosyaHata(err instanceof Error ? err.message : "Dosya okunamadi.");
+    } finally {
+      setFormAcik(true);
+      girdi.value = ""; // ayni dosya duzeltilip yeniden secilebilsin
+    }
+  }
+
   async function odevKaydet(e: FormEvent) {
     e.preventDefault();
     setFormHata("");
+    setDosyaHata("");
     setFormMesaj("");
 
     const gecerliSorular = sorular.map((s) => ({
@@ -328,7 +361,12 @@ export default function HocaPaneli() {
 
       if (!cevap.ok) {
         const govde = await cevap.json();
-        setFormHata(govde.detail ?? "Odev kaydedilemedi.");
+        // 422'de detail bir listedir; metin degilse ekrana basilamaz.
+        setFormHata(
+          typeof govde.detail === "string"
+            ? govde.detail
+            : "Odev kaydedilemedi. Alanlarin cok kisa veya uzun olmadigini kontrol edin.",
+        );
         return;
       }
 
@@ -389,17 +427,32 @@ export default function HocaPaneli() {
       <div className="kart">
         <div className="panel-baslik">
           <h2>🧑‍🏫 Hoca Paneli</h2>
-          <button
-            type="button"
-            className="ikincil"
-            onClick={() => setFormAcik((a) => !a)}
-          >
-            {formAcik ? "Formu Kapat" : "+ Yeni Odev Olustur"}
-          </button>
+          <div className="panel-dugmeler">
+            <label className="dosya-dugmesi">
+              📂 Dosyadan Yükle
+              <input type="file" accept=".txt,text/plain" onChange={dosyadanYukle} />
+            </label>
+            <button
+              type="button"
+              className="ikincil"
+              onClick={() => setFormAcik((a) => !a)}
+            >
+              {formAcik ? "Formu Kapat" : "+ Yeni Odev Olustur"}
+            </button>
+          </div>
         </div>
 
         {formAcik && (
           <form className="odev-formu" onSubmit={odevKaydet}>
+            <p className="ipucu">
+              Soruları elle yazabilir veya .txt dosyasından yükleyebilirsiniz.{" "}
+              <a href="/ornek_odev.txt" download>
+                Örnek dosyayı indir
+              </a>
+            </p>
+            {dosyaHata && <div className="uyari hata">⚠️ {dosyaHata}</div>}
+            {formMesaj && <div className="uyari basari">✅ {formMesaj}</div>}
+
             <label>
               Odev Basligi
               <input
@@ -471,6 +524,7 @@ export default function HocaPaneli() {
                       type="number"
                       min="1"
                       max="100"
+                      step="any"
                       value={s.max_puan}
                       onChange={(e) => soruGuncelle(i, "max_puan", e.target.value)}
                       required
@@ -489,7 +543,6 @@ export default function HocaPaneli() {
             </button>
 
             {formHata && <div className="uyari hata">⚠️ {formHata}</div>}
-            {formMesaj && <div className="uyari basari">✅ {formMesaj}</div>}
 
             <button type="submit" disabled={kaydediliyor}>
               {kaydediliyor ? "Kaydediliyor..." : "Odevi Kaydet"}

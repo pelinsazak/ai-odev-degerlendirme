@@ -1,0 +1,14 @@
+Baslik: Ornek Odev
+Aciklama: Sorulari kendi cumlelerinizle cevaplayin.
+
+--- SORU 1 ---
+Soru metni: Degisken nedir?
+Cevap anahtari: Bellekte bir deger saklayan, adlandirilmis alandir.
+Rubrik: Bellek alani 5 puan, deger saklama 5 puan.
+Max puan: 10
+
+--- SORU 2 ---
+Soru metni: while ile do...while arasindaki temel fark nedir?
+Cevap anahtari: do...while blogu en az bir kez calisir; while kosulu bastan denetler.
+Rubrik: Kosulun denetlenme zamani 5 puan, en az bir kez calisma 5 puan.
+Max puan: 10

@@ -1,7 +1,7 @@
 """Mohler CSV'sinden cok sorulu bir ornek odev + ogrenci dosyalari hazirlar.
 
 Cikti klasorunde:
-  odev_tanimi.txt        Hoca paneline girilecek sorular, cevap anahtarlari, onerilen rubrik
+  odev_tanimi.txt        Hoca panelindeki "Dosyadan Yukle" dugmesiyle yuklenecek odev
   ogrenci_1.txt ...      Her biri tum sorulara numarali cevaplar iceren ogrenci dosyasi
   beklenen_puanlar.csv   Her ogrenci/soru icin insan notu (karsilastirma icin)
 
@@ -38,6 +38,7 @@ def main() -> int:
     ap.add_argument("--sorular", type=int, default=4, help="odevdeki soru sayisi")
     ap.add_argument("--ogrenci", type=int, default=5, help="ogrenci dosyasi sayisi")
     ap.add_argument("--cikti", default="mohler_odev")
+    ap.add_argument("--baslik", default="Mohler Deneme Odevi", help="odev basligi")
     ap.add_argument("--seed", type=int, default=42, help="cevaplari ogrencilere dagitma tohumu")
     a = ap.parse_args()
     soru_k, anahtar_k, cevap_k, puan_k = a.kolonlar.split(",")
@@ -73,10 +74,10 @@ def main() -> int:
     out = Path(a.cikti)
     out.mkdir(exist_ok=True)
     with open(out / "odev_tanimi.txt", "w", encoding="utf-8") as f:
-        f.write("HOCA PANELI > + Yeni Odev Olustur: baslik, her soru icin asagidaki alanlari girin.\n")
-        f.write("Max puan her soru icin 5.\n\n")
+        # Bicim: frontend/src/odevDosyasi.ts
+        f.write(f"Baslik: {a.baslik}\nAciklama: Her soruyu numarasiyla cevaplayin.\n\n")
         for i, (q, g) in enumerate(secilen, 1):
-            f.write(f"--- SORU {i} ---\nSoru metni: {q}\nCevap anahtari: {g['anahtar']}\nRubrik: {RUBRIK}\n\n")
+            f.write(f"--- SORU {i} ---\nSoru metni: {q}\nCevap anahtari: {g['anahtar']}\nRubrik: {RUBRIK}\nMax puan: 5\n\n")
 
     for j in range(a.ogrenci):
         with open(out / f"ogrenci_{j + 1}.txt", "w", encoding="utf-8") as f:
