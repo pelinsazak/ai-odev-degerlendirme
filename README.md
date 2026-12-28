@@ -7,7 +7,7 @@ itiraz haklıysa notu **rubrik temelli olarak güncelleyen** ve sonuçları
 
 ## Özellikler
 
-- 📄 Öğrenci: ad/soyad/numara ile ödev yükleme (PDF, DOCX, TXT, el yazısı görseli)
+- 📄 Öğrenci: ad/soyad/numara ile ödev yükleme (PDF, DOCX, TXT)
 - 🤖 AI değerlendirme: soru soru puanlama + rubrik temelli gerekçe
 - 💬 İtiraz chatbotu: öğrenci argümanını yazar, AI rubriğe göre karar verir
   - Haklı itiraz → not güncellenir (denetim kaydıyla)
@@ -29,7 +29,7 @@ itiraz haklıysa notu **rubrik temelli olarak güncelleyen** ve sonuçları
 | Backend | Python 3.14 + FastAPI + SQLAlchemy 2 + Pydantic v2 |
 | Frontend | React + Vite + TypeScript |
 | Veritabanı | SQLite |
-| AI | Google Gemini API (structured output + multimodal OCR) |
+| AI | Google Gemini API (structured output) |
 | Test | pytest |
 
 ## Mimari
@@ -101,5 +101,4 @@ cd ../frontend && npm run build
 - [x] Gemini değerlendirme motoru (structured output)
 - [x] İtiraz chatbotu + güvenlik katmanları
 - [x] Hoca paneli (puan tablosu, itiraz geçmişi, CSV/Excel dışa aktarma)
-- [ ] El yazısı (OCR) desteği
 - [ ] Uçtan uca testler + demo dokümantasyonu

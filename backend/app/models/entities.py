@@ -94,7 +94,7 @@ class Submission(Base):
     soyad: Mapped[str] = mapped_column(String(100))
     ogrenci_no: Mapped[str] = mapped_column(String(50))
     dosya_yolu: Mapped[str] = mapped_column(String(500))
-    dosya_turu: Mapped[str] = mapped_column(String(20))  # pdf | docx | txt | gorsel
+    dosya_turu: Mapped[str] = mapped_column(String(20))  # pdf | docx | txt
     cikarilan_metin: Mapped[str | None] = mapped_column(Text, nullable=True)
     # durum: "yuklendi" -> "degerlendirildi"
     durum: Mapped[str] = mapped_column(String(30), default="yuklendi")

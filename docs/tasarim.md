@@ -40,7 +40,7 @@ Gateway sınıfı yazılır; servis katmanı değişmez.
 ## 2. Değerlendirme Akışı (İlk Puanlama)
 
 1. Hoca: ödev + sorular + cevap anahtarı + soru başına rubrik tanımlar.
-2. Öğrenci: ad/soyad/numara + ödev dosyası yükler (PDF/DOCX/TXT/görsel).
+2. Öğrenci: ad/soyad/numara + ödev dosyası yükler (PDF/DOCX/TXT).
 3. Sistem metni çıkarır, sorulara böler.
 4. AI Gateway: her soruyu cevap anahtarı + rubriğe göre değerlendirir.
 5. Çıktı (structured output — JSON şema garantili):
@@ -200,7 +200,7 @@ tipi metne zorlanır.
 | 1 | İskelet, veritabanı, dosya yükleme + metin çıkarma, öğrenci formu |
 | 2 | Gemini değerlendirme motoru (structured output), hoca paneline puan düşme |
 | 3 | İtiraz chatbotu + güvenlik katmanları + hoca paneli tamamlama |
-| 4 | El yazısı (multimodal OCR), uçtan uca testler, demo + dokümantasyon |
+| 4 | Uçtan uca testler, demo + dokümantasyon |
 
 ---
 
