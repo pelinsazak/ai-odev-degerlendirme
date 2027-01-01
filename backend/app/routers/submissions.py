@@ -11,6 +11,7 @@ Yukleme akisi:
   4. Metni cikar
   5. Submission kaydini yaz ve ogrenciye ERISIM KODUNU ver (bir kez gosterilir)
 """
+import re
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -33,6 +34,8 @@ from app.services.file_processing import (
 
 router = APIRouter(prefix="/submissions", tags=["submissions"])
 
+OGRENCI_NO_DESENI = re.compile(r"[0-9]{9}")
+
 MUKERRER_MESAJI = (
     "Bu ogrenci numarasiyla bu odev icin zaten bir teslim var. Yanlis dosya "
     "yuklediyseniz ogretmeninizden teslimin silinmesini isteyin."
@@ -53,6 +56,8 @@ async def odev_yukle(
     ad, soyad, ogrenci_no = ad.strip(), soyad.strip(), ogrenci_no.strip()
     if not ad or not soyad or not ogrenci_no:
         raise HTTPException(status_code=422, detail="Ad, soyad ve ogrenci no bos olamaz.")
+    if not OGRENCI_NO_DESENI.fullmatch(ogrenci_no):
+        raise HTTPException(status_code=422, detail="Ogrenci numarasi tam 9 rakam olmalidir.")
 
     # 1) Odevin var oldugunu dogrula
     odev = db.get(Assignment, assignment_id)

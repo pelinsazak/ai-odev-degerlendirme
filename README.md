@@ -7,7 +7,7 @@ itiraz haklıysa notu **rubrik temelli olarak güncelleyen** ve sonuçları
 
 ## Özellikler
 
-- 📄 Öğrenci: ad/soyad/numara ile ödev yükleme (PDF, DOCX, TXT)
+- 📄 Öğrenci: ad/soyad/numara (9 rakam) ile ödev yükleme (PDF, DOCX, TXT)
 - 🤖 AI değerlendirme: soru soru puanlama + rubrik temelli gerekçe
 - 💬 İtiraz chatbotu: öğrenci argümanını yazar, AI rubriğe göre karar verir
   - Haklı itiraz → not güncellenir (denetim kaydıyla)
@@ -89,7 +89,7 @@ Hoca panelindeki **📂 Dosyadan Yükle** düğmesi, `.txt` ödev tanımıyla fo
 
 ```bash
 cd backend
-pytest        # 82 test; gerçek Gemini çağrısı yapmaz (sahte gateway)
+pytest        # 89 test; gerçek Gemini çağrısı yapmaz (sahte gateway)
 cd ../frontend && npm run build
 ```
 

@@ -104,7 +104,7 @@ def puanlat(sorular, ogrenciler, cikti, bekleme=2.0, sahte=False):
                 metin = "\n\n".join(f"{i}. {c}" for i, c in enumerate(cevaplar, 1))
                 yuk = client.post(
                     "/submissions",
-                    data={"assignment_id": odev_id, "ad": "Ogrenci", "soyad": str(n), "ogrenci_no": str(n)},
+                    data={"assignment_id": odev_id, "ad": "Ogrenci", "soyad": str(n), "ogrenci_no": f"{n:09d}"},
                     files={"dosya": ("c.txt", metin.encode("utf-8"), "text/plain")},
                 )
                 if yuk.status_code != 201:

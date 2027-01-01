@@ -22,7 +22,7 @@ class FakeGateway:
 
 
 def teslim_olustur(
-    client, ornek_odev, metin: str = "Ornek ogrenci cevabi.", ogrenci_no: str = "2023012345"
+    client, ornek_odev, metin: str = "Ornek ogrenci cevabi.", ogrenci_no: str = "202301234"
 ) -> int:
     cevap = client.post(
         "/submissions",
@@ -107,7 +107,7 @@ def test_teslimler_puanlarla_listelenir(client, ornek_odev, monkeypatch, hoca_he
     teslimler = cevap.json()
     assert len(teslimler) == 1
     t = teslimler[0]
-    assert t["ogrenci_no"] == "2023012345"
+    assert t["ogrenci_no"] == "202301234"
     assert t["ad"] == "Pelin"
     assert t["durum"] == "degerlendirildi"
     assert t["toplam_puan"] == 8
@@ -133,8 +133,8 @@ def test_degerlendirilmemis_teslim_puansiz_listelenir(client, ornek_odev, hoca_h
 
 
 def test_en_yeni_teslim_ustte_listelenir(client, ornek_odev, hoca_headers):
-    ilk = teslim_olustur(client, ornek_odev, ogrenci_no="1")
-    ikinci = teslim_olustur(client, ornek_odev, ogrenci_no="2")
+    ilk = teslim_olustur(client, ornek_odev, ogrenci_no="100000001")
+    ikinci = teslim_olustur(client, ornek_odev, ogrenci_no="100000002")
 
     cevap = client.get(submissions_url(ornek_odev), headers=hoca_headers)
     ids = [t["id"] for t in cevap.json()]
@@ -180,7 +180,7 @@ def test_itiraz_gecmisi_denetim_izini_dondurur(
     assert yeni["aksiyon"] == "puan_guncelle"
     assert yeni["eski_puan"] == 6
     assert yeni["yeni_puan"] == 8
-    assert yeni["ogrenci_no"] == "2023012345"
+    assert yeni["ogrenci_no"] == "202301234"
     assert yeni["ad_soyad"] == "Pelin Sazak"
     assert yeni["soru_no"] == 1
     assert "Rubrik maddesi" in yeni["gerekce"]
@@ -212,7 +212,7 @@ def test_csv_export_indirilebilir(client, ornek_odev, monkeypatch, hoca_headers)
     assert "Ogrenci No" in metin
     assert "Soru 1 Puan" in metin
     assert "Toplam Puan" in metin
-    assert "2023012345" in metin
+    assert "202301234" in metin
     assert "Pelin" in metin
 
 
@@ -233,7 +233,7 @@ def test_xlsx_export_indirilebilir(client, ornek_odev, monkeypatch, hoca_headers
     kitap = load_workbook(BytesIO(cevap.content))
     sayfa = kitap["Puanlar"]
     assert sayfa["A1"].value == "Ogrenci No"
-    assert sayfa["A2"].value == "2023012345"
+    assert sayfa["A2"].value == "202301234"
     assert sayfa["B2"].value == "Pelin"
     assert sayfa["E2"].value == 8  # Soru 1 Puan
 

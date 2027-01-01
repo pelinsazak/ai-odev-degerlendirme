@@ -29,7 +29,7 @@ def degerlendirilmis_teslim(client, ornek_odev, monkeypatch, puan=4.0) -> int:
             "assignment_id": ornek_odev["assignment_id"],
             "ad": "Pelin",
             "soyad": "Sazak",
-            "ogrenci_no": "2023012345",
+            "ogrenci_no": "202301234",
         },
         files={"dosya": ("cevap.txt", b"Ornek ogrenci cevabi metni.", "text/plain")},
     )
@@ -226,7 +226,7 @@ def test_degerlendirme_yoksa_itiraz_404_doner(client, ornek_odev):
             "assignment_id": ornek_odev["assignment_id"],
             "ad": "Pelin",
             "soyad": "Sazak",
-            "ogrenci_no": "2023012345",
+            "ogrenci_no": "202301234",
         },
         files={"dosya": ("cevap.txt", b"Metin.", "text/plain")},
     )

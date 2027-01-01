@@ -18,7 +18,7 @@ def test_txt_odev_basarili_yuklenir(client, ornek_odev):
             "assignment_id": ornek_odev["assignment_id"],
             "ad": "Pelin",
             "soyad": "Sazak",
-            "ogrenci_no": "2023012345",
+            "ogrenci_no": "202301234",
         },
         files={"dosya": ("cevap.txt", dosya_icerigi.encode("utf-8"), "text/plain")},
     )
@@ -43,7 +43,7 @@ def test_izinsiz_uzanti_reddedilir(client, ornek_odev):
             "assignment_id": ornek_odev["assignment_id"],
             "ad": "Kotu",
             "soyad": "Niyetli",
-            "ogrenci_no": "1111",
+            "ogrenci_no": "100000001",
         },
         files={"dosya": ("zararli.exe", b"MZ\x90\x00", "application/octet-stream")},
     )
@@ -59,7 +59,7 @@ def test_olmayan_odev_404_doner(client):
             "assignment_id": 99999,
             "ad": "A",
             "soyad": "B",
-            "ogrenci_no": "1",
+            "ogrenci_no": "100000001",
         },
         files={"dosya": ("cevap.txt", b"deneme", "text/plain")},
     )

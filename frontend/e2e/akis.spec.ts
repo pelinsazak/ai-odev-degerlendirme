@@ -32,7 +32,17 @@ test("yukleme, puanlama, itiraz, hoca karari ve disa aktarma", async ({ page }) 
   await page.locator(".sekmeler").getByRole("button", { name: "Ogrenci" }).click();
   await page.getByLabel("Ad", { exact: true }).fill("Deniz");
   await page.getByLabel("Soyad").fill("Test");
-  await page.getByLabel("Ogrenci No").fill("1001");
+  const no = page.getByLabel("Ogrenci No");
+  await no.pressSequentially("10a0-1");
+  await expect(no).toHaveValue("1001");
+  await page.getByLabel("Soyad").click();
+  await expect(page.getByText("tam 9 rakam olmalidir")).toBeVisible();
+  await no.fill("100100100");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await no.press("End");
+  await no.pressSequentially("7");
+  await expect(page.getByText("En fazla 9 rakam")).toBeVisible();
+  await expect(no).toHaveValue("100100100");
   await page.locator("form select").selectOption({ label: "E2E Odevi" });
   await page.getByLabel("Odev Dosyasi").setInputFiles({
     name: "cevap.txt",
@@ -69,7 +79,7 @@ test("yukleme, puanlama, itiraz, hoca karari ve disa aktarma", async ({ page }) 
   await page.getByLabel("Odev Secin").selectOption({ label: "E2E Odevi" });
   await expect(page.getByText("Kararınızı Bekleyen İtirazlar (1)")).toBeVisible();
   await page.getByRole("button", { name: "Önerilen puanı onayla" }).click();
-  const satir = page.getByRole("row", { name: /1001/ }).first();
+  const satir = page.getByRole("row", { name: /100100100/ }).first();
   await expect(satir.getByText("18/20")).toBeVisible();
   await satir.getByRole("button", { name: "Kesinleştir" }).click();
   await expect(satir.getByText("kesinleşti")).toBeVisible();
@@ -84,7 +94,7 @@ test("yukleme, puanlama, itiraz, hoca karari ve disa aktarma", async ({ page }) 
   let indirme = page.waitForEvent("download");
   await page.getByRole("button", { name: "CSV indir" }).click();
   const csv = await readFile(await (await indirme).path(), "utf-8");
-  expect(csv).toContain("1001");
+  expect(csv).toContain("100100100");
   expect(csv).toContain("18");
   indirme = page.waitForEvent("download");
   await page.getByRole("button", { name: "Excel indir" }).click();

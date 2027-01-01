@@ -33,7 +33,7 @@ def teslim_olustur(client, ornek_odev, metin: str = "Ornek ogrenci cevabi.") -> 
             "assignment_id": ornek_odev["assignment_id"],
             "ad": "Pelin",
             "soyad": "Sazak",
-            "ogrenci_no": "2023012345",
+            "ogrenci_no": "202301234",
         },
         files={"dosya": ("cevap.txt", metin.encode("utf-8"), "text/plain")},
     )

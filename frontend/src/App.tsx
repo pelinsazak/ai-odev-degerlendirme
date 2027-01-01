@@ -54,11 +54,15 @@ type DegerlendirmeSonuc = {
   sorular: SoruDegerlendirme[];
 };
 
+const OGRENCI_NO_UZUNLUK = 9;
+const OGRENCI_NO_EKSIK = `Ogrenci numarasi tam ${OGRENCI_NO_UZUNLUK} rakam olmalidir.`;
+
 export default function App() {
   const [odevler, setOdevler] = useState<Odev[]>([]);
   const [ad, setAd] = useState("");
   const [soyad, setSoyad] = useState("");
   const [ogrenciNo, setOgrenciNo] = useState("");
+  const [ogrenciNoHata, setOgrenciNoHata] = useState("");
   const [odevId, setOdevId] = useState<number | "">("");
   const [dosya, setDosya] = useState<File | null>(null);
   const [sonuc, setSonuc] = useState<YuklemeSonuc | null>(null);
@@ -105,8 +109,27 @@ export default function App() {
       .catch(() => setHata("Odev listesi alinamadi. Backend calisiyor mu?"));
   }, [sekme]);
 
+  // Gecersiz giris alana hic yazilmaz. Uzun yapistirmalar kirpilmaz: kirpilirsa
+  // gecerli gorunen ama yanlis bir numara olusurdu.
+  function ogrenciNoDegisti(girdi: string) {
+    const yeni = girdi.trim();
+    if (/\D/.test(yeni)) {
+      setOgrenciNoHata("Yalnizca rakam girebilirsiniz; harf, bosluk ve sembol kullanilamaz.");
+    } else if (yeni.length > OGRENCI_NO_UZUNLUK) {
+      setOgrenciNoHata(`En fazla ${OGRENCI_NO_UZUNLUK} rakam girebilirsiniz.`);
+    } else {
+      setOgrenciNo(yeni);
+      setOgrenciNoHata("");
+    }
+  }
+
   async function formuGonder(e: FormEvent) {
     e.preventDefault();
+    if (ogrenciNo.length !== OGRENCI_NO_UZUNLUK) {
+      setOgrenciNoHata(OGRENCI_NO_EKSIK);
+      return;
+    }
+    setOgrenciNoHata("");
     setHata("");
     setSonuc(null);
     setErisimKodu("");
@@ -309,12 +332,21 @@ export default function App() {
             Ogrenci No
             <input
               value={ogrenciNo}
-              onChange={(e) => setOgrenciNo(e.target.value)}
-              placeholder="2023012345"
+              onChange={(e) => ogrenciNoDegisti(e.target.value)}
+              onBlur={() => {
+                if (ogrenciNo && ogrenciNo.length !== OGRENCI_NO_UZUNLUK) {
+                  setOgrenciNoHata(OGRENCI_NO_EKSIK);
+                }
+              }}
+              inputMode="numeric"
+              aria-invalid={ogrenciNoHata !== ""}
               required
             />
           </label>
         </div>
+        {ogrenciNoHata && (
+          <div className="uyari hata" role="alert">⚠️ {ogrenciNoHata}</div>
+        )}
 
         <label>
           Odev

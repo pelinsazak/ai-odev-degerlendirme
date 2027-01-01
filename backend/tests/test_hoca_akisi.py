@@ -6,7 +6,7 @@ from app.models import Assignment, Evaluation, NotGecmisi, Teacher
 from test_teacher_panel import FakeGateway, degerlendir, teslim_olustur
 
 
-def yonlendirilmis_itiraz(client, ornek_odev, monkeypatch, ogrenci_no="2023012345"):
+def yonlendirilmis_itiraz(client, ornek_odev, monkeypatch, ogrenci_no="202301234"):
     """Puan 2 -> yapay zeka 9 onerir (fark > esik) -> ogretmene yonlendirilir."""
     teslim_id = teslim_olustur(client, ornek_odev, ogrenci_no=ogrenci_no)
     degerlendir(client, teslim_id, monkeypatch, puan=2)
@@ -135,8 +135,8 @@ def test_bekleyen_itiraz_varken_kesinlestirilemez(
 def test_kesinlesen_teslime_itiraz_edilemez_ve_export_filtrelenir(
     client, ornek_odev, monkeypatch, hoca_headers
 ):
-    a = teslim_olustur(client, ornek_odev, ogrenci_no="1")
-    b = teslim_olustur(client, ornek_odev, ogrenci_no="2")
+    a = teslim_olustur(client, ornek_odev, ogrenci_no="100000001")
+    b = teslim_olustur(client, ornek_odev, ogrenci_no="100000002")
     degerlendir(client, a, monkeypatch, puan=6)
     degerlendir(client, b, monkeypatch, puan=7)
     assert client.post(f"/teacher/submissions/{a}/kesinlestir", headers=hoca_headers).status_code == 204
@@ -153,12 +153,12 @@ def test_kesinlesen_teslime_itiraz_edilemez_ve_export_filtrelenir(
     sadece = client.get(export + "?sadece_kesinlesen=true", headers=hoca_headers).text
     assert "1," in tum and "2," in tum
     satirlar = [l for l in sadece.splitlines() if l.strip()]
-    assert len(satirlar) == 2 and satirlar[1].startswith("1,")
+    assert len(satirlar) == 2 and satirlar[1].startswith("100000001,")
 
 
 def test_toplu_kesinlestir_uygun_olmayani_atlar(client, ornek_odev, monkeypatch, hoca_headers):
-    a = teslim_olustur(client, ornek_odev, ogrenci_no="1")
-    teslim_olustur(client, ornek_odev, ogrenci_no="2")  # degerlendirilmedi
+    a = teslim_olustur(client, ornek_odev, ogrenci_no="100000001")
+    teslim_olustur(client, ornek_odev, ogrenci_no="100000002")  # degerlendirilmedi
     degerlendir(client, a, monkeypatch)
     cevap = client.post(
         f"/teacher/assignments/{ornek_odev['assignment_id']}/kesinlestir", headers=hoca_headers

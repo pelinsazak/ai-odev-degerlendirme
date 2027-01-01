@@ -14,7 +14,7 @@ from app.services.ai_gateway import AiGateway, AiServisiHatasi
 from test_teacher_panel import FakeGateway, degerlendir, teslim_olustur
 
 
-def yukle(client, ornek_odev, ad="Pelin", soyad="Sazak", no="2023012345", icerik=b"cevap metni", dosya="c.txt"):
+def yukle(client, ornek_odev, ad="Pelin", soyad="Sazak", no="202301234", icerik=b"cevap metni", dosya="c.txt"):
     return client.post(
         "/submissions",
         data={"assignment_id": ornek_odev["assignment_id"], "ad": ad, "soyad": soyad, "ogrenci_no": no},
@@ -33,8 +33,8 @@ def test_erisim_kodu_olmadan_401_yanlis_kodla_404(client, ornek_odev):
 
 
 def test_baska_ogrencinin_kodu_ise_yaramaz_ve_hash_saklanir(client, ornek_odev):
-    a = yukle(client, ornek_odev, no="1").json()
-    b = yukle(client, ornek_odev, no="2").json()
+    a = yukle(client, ornek_odev, no="100000001").json()
+    b = yukle(client, ornek_odev, no="100000002").json()
     assert a["erisim_kodu"] != b["erisim_kodu"]
     r = client.get(f"/submissions/{b['id']}/result", headers={"X-Erisim-Kodu": a["erisim_kodu"]})
     assert r.status_code == 404
@@ -48,12 +48,26 @@ def test_baska_ogrencinin_kodu_ise_yaramaz_ve_hash_saklanir(client, ornek_odev):
 def test_ayni_ogrenci_ayni_odeve_iki_kez_yukleyemez(client, ornek_odev):
     assert yukle(client, ornek_odev).status_code == 201
     assert yukle(client, ornek_odev).status_code == 409
-    assert yukle(client, ornek_odev, no="999").status_code == 201
+    assert yukle(client, ornek_odev, no="999999999").status_code == 201
 
 
 def test_cok_uzun_ad_ve_bos_alan_422(client, ornek_odev):
     assert yukle(client, ornek_odev, ad="a" * 101).status_code == 422
     assert yukle(client, ornek_odev, no="   ").status_code == 422
+
+
+@pytest.mark.parametrize("no", ["12345678", "1234567890", "12345678a", "12345-789", "1234 6789", "١٢٣٤٥٦٧٨٩"])
+def test_ogrenci_no_9_rakam_degilse_422(client, ornek_odev, no):
+    r = yukle(client, ornek_odev, no=no)
+    assert r.status_code == 422
+    assert "9 rakam" in r.json()["detail"]
+
+
+def test_ogrenci_no_basindaki_sifir_ve_kenar_boslugu(client, ornek_odev):
+    r = yukle(client, ornek_odev, no=" 012345678 ")
+    assert r.status_code == 201
+    with SessionLocal() as db:
+        assert db.get(Submission, r.json()["id"]).ogrenci_no == "012345678"
 
 
 def test_10mb_ustu_dosya_400(client, ornek_odev):
@@ -143,7 +157,10 @@ def test_gecersiz_puan_503_ve_kayit_olusmaz(client, ornek_odev, monkeypatch):
 
 # --- export guvenligi --------------------------------------------------------
 def test_export_formul_enjeksiyonu_engellenir(client, ornek_odev, hoca_headers):
-    yukle(client, ornek_odev, ad='=HYPERLINK("http://x","t")', soyad="+1+1", no="@no")
+    tid = yukle(client, ornek_odev, ad='=HYPERLINK("http://x","t")', soyad="+1+1").json()["id"]
+    with SessionLocal() as db:  # 9 rakam kuralindan once kaydedilmis eski numara
+        db.get(Submission, tid).ogrenci_no = "@no"
+        db.commit()
     base = f"/teacher/assignments/{ornek_odev['assignment_id']}/export"
     csv_text = client.get(base, headers=hoca_headers).text
     assert "'=HYPERLINK" in csv_text and "'+1+1" in csv_text and "'@no" in csv_text
