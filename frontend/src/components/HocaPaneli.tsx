@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ChangeEvent, FormEvent } from "react";
-import { apiIstek } from "../api";
+import { apiIstek, dosyaIndir } from "../api";
 import { odevDosyasiniOku } from "../odevDosyasi";
 import { taslagiAl, taslagiSakla } from "../odevTaslagi";
+import { tarihiBicimle } from "../tarih";
+import OdevInceleme from "./OdevInceleme";
 
 /** Odev ozeti */
 type Odev = {
@@ -95,19 +97,6 @@ function bosSoru(): SoruTaslak {
   return { soru_metni: "", cevap_anahtari: "", rubrik: "", max_puan: "10" };
 }
 
-/** Tarihi "12.03.2026 14:05" biciminde gosterir */
-function tarihiBicimle(zaman: string): string {
-  const tarih = new Date(zaman);
-  if (Number.isNaN(tarih.getTime())) return zaman;
-  return tarih.toLocaleString("tr-TR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
 /**
  * Hoca paneli: teslim/puan tablosu, itiraz gecmisi, CSV/Excel disa
  * aktarim ve yeni odev olusturma formu.
@@ -121,6 +110,7 @@ export default function HocaPaneli() {
   const [bekleyenler, setBekleyenler] = useState<BekleyenItiraz[]>([]);
   const [gerekceler, setGerekceler] = useState<Record<number, string>>({});
   const [sadeceKesinlesen, setSadeceKesinlesen] = useState(false);
+  const [incelenenId, setIncelenenId] = useState<number | null>(null);
   const [bilgi, setBilgi] = useState("");
   const [islemde, setIslemde] = useState(false);
   const [hata, setHata] = useState("");
@@ -407,27 +397,25 @@ export default function HocaPaneli() {
   async function indir(bicim: "csv" | "xlsx") {
     if (seciliOdevId === "") return;
     try {
-      const cevap = await apiIstek(
+      await dosyaIndir(
         `/api/teacher/assignments/${seciliOdevId}/export?format=${bicim}${sadeceKesinlesen ? "&sadece_kesinlesen=true" : ""}`,
+        `odev_${seciliOdevId}_puanlar.${bicim}`,
       );
-      if (!cevap.ok) {
-        setHata("Dosya indirilemedi.");
-        return;
-      }
-      const blob = await cevap.blob();
-      const url = URL.createObjectURL(blob);
-      const baglanti = document.createElement("a");
-      baglanti.href = url;
-      baglanti.download = `odev_${seciliOdevId}_puanlar.${bicim}`;
-      baglanti.click();
-      URL.revokeObjectURL(url);
     } catch {
-      setHata("Sunucuya ulasilamadi.");
+      setHata("Dosya indirilemedi.");
     }
   }
 
   // Tablo basliklarinda kullanilacak soru listesi (ilk teslimden)
   const soruBasliklari = teslimler[0]?.sorular ?? [];
+
+  if (incelenenId !== null) {
+    return (
+      <div className="hoca-paneli">
+        <OdevInceleme teslimId={incelenenId} onKapat={() => setIncelenenId(null)} />
+      </div>
+    );
+  }
 
   return (
     <div className="hoca-paneli">
@@ -699,6 +687,7 @@ export default function HocaPaneli() {
                   <th>Ogrenci No</th>
                   <th>Ad Soyad</th>
                   <th>Durum</th>
+                  <th>Ödev</th>
                   {soruBasliklari.map((s) => (
                     <th key={s.question_id}>Soru {s.soru_no}</th>
                   ))}
@@ -725,6 +714,11 @@ export default function HocaPaneli() {
                           : "yüklendi"}
                       </span>
                       {t.kesinlesti && <span className="rozet mor"> ✔ kesinleşti</span>}
+                    </td>
+                    <td>
+                      <button type="button" className="kucuk" onClick={() => setIncelenenId(t.id)}>
+                        📄 İncele
+                      </button>
                     </td>
                     {t.sorular.map((s) => (
                       <td key={s.question_id}>

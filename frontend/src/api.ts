@@ -42,6 +42,18 @@ export async function apiIstek(
   return cevap;
 }
 
+/** Korumali uctan dosya indirir; sunucu hata donerse istisna firlatir. */
+export async function dosyaIndir(url: string, dosyaAdi: string): Promise<void> {
+  const cevap = await apiIstek(url);
+  if (!cevap.ok) throw new Error("Dosya indirilemedi.");
+  const nesneUrl = URL.createObjectURL(await cevap.blob());
+  const baglanti = document.createElement("a");
+  baglanti.href = nesneUrl;
+  baglanti.download = dosyaAdi;
+  baglanti.click();
+  URL.revokeObjectURL(nesneUrl);
+}
+
 /** Ogrenci erisim kodu basligi (teslim sahibini dogrular). */
 export function erisimBasligi(kod: string): Record<string, string> {
   return { "X-Erisim-Kodu": kod };

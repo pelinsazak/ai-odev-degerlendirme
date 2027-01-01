@@ -497,6 +497,46 @@ button:disabled:hover {
   color: var(--ana-koyu);
 }
 
+/* --- odev inceleme -------------------------------------------------------- */
+
+.inceleme-toplam {
+  font-weight: 700;
+  color: var(--ana);
+}
+
+.inceleme-sutunlar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 1rem;
+}
+
+.inceleme h4 {
+  font-size: 0.85rem;
+  color: var(--metin-soluk);
+  margin-bottom: 0.25rem;
+}
+
+.cevap-metni {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.inceleme-sutunlar .cevap-metni {
+  background: var(--zemin);
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--yaricap);
+}
+
+.inceleme details {
+  margin-top: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.inceleme summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
 /* --- itiraz sohbeti ------------------------------------------------------ */
 
 .sohbet {

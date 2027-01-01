@@ -84,6 +84,47 @@ class BekleyenItirazOut(BaseModel):
     olusturulma_zamani: UtcZaman | None = None
 
 
+class ItirazMesajiOut(BaseModel):
+    gonderen: str  # ogrenci | sistem | ogretmen
+    icerik: str
+    olusturulma_zamani: UtcZaman
+
+
+class SoruIncelemeOut(BaseModel):
+    """Inceleme ekranindaki tek soru: cevap + yapay zekanin degerlendirmesi."""
+
+    soru_no: int
+    soru_metni: str
+    cevap_anahtari: str
+    rubrik: str
+    max_puan: float
+    ogrenci_cevabi: str | None = None  # None: metin soru bazinda ayrilamadi
+    puan: float | None = None  # None: henuz degerlendirilmedi
+    ilk_puan: float | None = None
+    dogru_kisimlar: str | None = None
+    hatalar: str | None = None
+    geri_bildirim: str | None = None
+    itiraz_durumu: str = ""
+    mesajlar: list[ItirazMesajiOut] = []
+
+
+class OdevIncelemeOut(BaseModel):
+    """Tek teslimin hocaya gosterilen tam icerigi."""
+
+    id: int
+    odev_baslik: str
+    ad: str
+    soyad: str
+    ogrenci_no: str
+    durum: str
+    kesinlesti: bool = False
+    toplam_puan: float | None = None
+    max_toplam: float
+    olusturulma_zamani: UtcZaman
+    odev_metni: str
+    sorular: list[SoruIncelemeOut]
+
+
 class ItirazKararIn(BaseModel):
     """Ogretmenin yonlendirilen itiraz hakkindaki karari."""
 

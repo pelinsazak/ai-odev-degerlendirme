@@ -11,6 +11,8 @@ Okuma:
   GET  /teacher/assignments/{id}/itiraz-gecmisi           : denetim izi (not_gecmisi)
   GET  /teacher/assignments/{id}/bekleyen-itirazlar       : ogretmen karari bekleyenler
   GET  /teacher/assignments/{id}/export?format=csv|xlsx[&sadece_kesinlesen=true]
+  GET  /teacher/submissions/{id}/inceleme                 : cevaplar + YZ degerlendirmesi
+  GET  /teacher/submissions/{id}/inceleme/export?format=xlsx|pdf
 Islem:
   POST /teacher/evaluations/{id}/itiraz-karar             : onayla | reddet
   POST /teacher/evaluations/{id}/puan-duzelt              : elle puan
@@ -32,10 +34,12 @@ from app.schemas.teacher import (
     ItirazKaydiOut,
     ItirazKararIn,
     KesinlestirOut,
+    OdevIncelemeOut,
     PuanDuzeltIn,
     PuanIslemOut,
     TeslimOzetOut,
 )
+from app.services.inceleme_raporu import excel_uret, pdf_uret
 from app.services.teacher_service import (
     GecersizIslemHatasi,
     KayitBulunamadiHatasi,
@@ -46,6 +50,8 @@ from app.services.teacher_service import (
 )
 
 router = APIRouter(prefix="/teacher", tags=["teacher"])
+
+XLSX_TURU = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def _http_hatasi(e: Exception) -> HTTPException:
@@ -116,6 +122,42 @@ def bekleyen_itirazlar(
         return TeacherService(db).bekleyen_itirazlar(assignment_id, hoca)
     except _SERVIS_HATALARI as e:
         raise _http_hatasi(e)
+
+
+@router.get("/submissions/{submission_id}/inceleme", response_model=OdevIncelemeOut)
+def odev_incele(
+    submission_id: int,
+    hoca: Teacher = Depends(get_current_hoca),
+    db: Session = Depends(get_db),
+):
+    """Tek teslimin cevaplarini ve yapay zeka degerlendirmesini dondurur."""
+    try:
+        return TeacherService(db).odev_incele(submission_id, hoca)
+    except _SERVIS_HATALARI as e:
+        raise _http_hatasi(e)
+
+
+@router.get("/submissions/{submission_id}/inceleme/export")
+def incelemeyi_disa_aktar(
+    submission_id: int,
+    dosya_formati: str = Query("pdf", pattern="^(xlsx|pdf)$", alias="format"),
+    hoca: Teacher = Depends(get_current_hoca),
+    db: Session = Depends(get_db),
+):
+    """Inceleme ekranini Excel veya PDF dosyasi olarak indirir."""
+    try:
+        veri = TeacherService(db).odev_incele(submission_id, hoca)
+    except _SERVIS_HATALARI as e:
+        raise _http_hatasi(e)
+    if dosya_formati == "xlsx":
+        icerik, tur = excel_uret(veri), XLSX_TURU
+    else:
+        icerik, tur = pdf_uret(veri), "application/pdf"
+    return Response(
+        content=icerik,
+        media_type=tur,
+        headers={"Content-Disposition": f'attachment; filename="inceleme_{submission_id}.{dosya_formati}"'},
+    )
 
 
 @router.post("/evaluations/{evaluation_id}/itiraz-karar", response_model=PuanIslemOut)
@@ -271,9 +313,7 @@ def _xlsx_cevabi(assignment_id: int, basliklar: list[str], satirlar: list[list])
     kitap.save(tampon)
     return Response(
         content=tampon.getvalue(),
-        media_type=(
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-        ),
+        media_type=XLSX_TURU,
         headers={
             "Content-Disposition": (
                 f'attachment; filename="odev_{assignment_id}_puanlar.xlsx"'

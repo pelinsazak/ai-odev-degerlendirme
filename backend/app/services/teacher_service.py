@@ -32,11 +32,15 @@ from app.models import (
 from app.schemas.teacher import (
     BekleyenItirazOut,
     ItirazKaydiOut,
+    ItirazMesajiOut,
     KesinlestirOut,
+    OdevIncelemeOut,
     PuanIslemOut,
+    SoruIncelemeOut,
     SoruPuanOut,
     TeslimOzetOut,
 )
+from app.services.cevap_ayirma import cevaplari_ayir
 
 BEKLEYEN = "ogretmene_yonlendirildi"
 
@@ -114,6 +118,55 @@ class TeacherService:
                 )
             )
         return ozetler
+
+    def odev_incele(self, submission_id: int, hoca: Teacher) -> OdevIncelemeOut:
+        """Ogrencinin cevaplarini ve yapay zeka degerlendirmesini soru soru dondurur."""
+        t = self._teslimi_al(submission_id, hoca)
+        sorular = self._sorular(t.assignment_id)
+        degerlendirmeler = self._degerlendirme_haritasi([t])
+        metin = t.cikarilan_metin or ""
+        # Soru numaralari (sira) 1..n'dir; ayrim kesin degilse cevaplar None kalir.
+        cevaplar = cevaplari_ayir(metin, len(sorular)) or {}
+
+        incelemeler = []
+        for s in sorular:
+            d = degerlendirmeler.get((t.id, s.id))
+            soru = SoruIncelemeOut(
+                soru_no=s.sira,
+                soru_metni=s.soru_metni,
+                cevap_anahtari=s.cevap_anahtari,
+                rubrik=s.rubrik,
+                max_puan=s.max_puan,
+                ogrenci_cevabi=cevaplar.get(s.sira),
+            )
+            if d:
+                soru.puan = d.puan
+                soru.ilk_puan = d.ilk_puan
+                soru.dogru_kisimlar = d.dogru_kisimlar
+                soru.hatalar = d.hatalar
+                soru.geri_bildirim = d.geri_bildirim
+                soru.itiraz_durumu = d.itiraz_durumu
+                soru.mesajlar = [
+                    ItirazMesajiOut(
+                        gonderen=m.gonderen, icerik=m.icerik, olusturulma_zamani=m.olusturulma_zamani
+                    )
+                    for m in sorted(d.appeal_messages, key=lambda m: m.id)
+                ]
+            incelemeler.append(soru)
+        return OdevIncelemeOut(
+            id=t.id,
+            odev_baslik=t.assignment.baslik,
+            ad=t.ad,
+            soyad=t.soyad,
+            ogrenci_no=t.ogrenci_no,
+            durum=t.durum,
+            kesinlesti=bool(t.kesinlesti),
+            toplam_puan=t.toplam_puan,
+            max_toplam=sum(s.max_puan for s in sorular),
+            olusturulma_zamani=t.olusturulma_zamani,
+            odev_metni=metin,
+            sorular=incelemeler,
+        )
 
     def itiraz_gecmisi(self, assignment_id: int, hoca: Teacher) -> list[ItirazKaydiOut]:
         """Odevdeki tum denetim izi kayitlarini (not_gecmisi) dondurur."""

@@ -18,7 +18,8 @@ itiraz haklıysa notu **rubrik temelli olarak güncelleyen** ve sonuçları
 - 🔐 Hoca girişi (JWT): panel ve ödev oluşturma yalnızca giriş yapan hocaya açık;
   şifreler PBKDF2 ile hash'li saklanır
 - 🧑‍🏫 Hoca paneli: ödev + cevap anahtarı + rubrik tanımlama,
-  tüm puanları görme, Excel/CSV dışa aktarma, itiraz geçmişi,
+  tüm puanları görme, öğrencinin cevaplarını ve AI değerlendirmesini inceleme
+  (PDF/Excel indirme), Excel/CSV dışa aktarma, itiraz geçmişi,
   öğretmene yönlendirilen itirazları onaylama/reddetme, elle puan düzeltme,
   notu kesinleştirme, teslim silme
 
@@ -89,7 +90,7 @@ Hoca panelindeki **📂 Dosyadan Yükle** düğmesi, `.txt` ödev tanımıyla fo
 
 ```bash
 cd backend
-pytest        # 89 test; gerçek Gemini çağrısı yapmaz (sahte gateway)
+pytest        # 101 test; gerçek Gemini çağrısı yapmaz (sahte gateway)
 cd ../frontend && npm run build
 ```
 

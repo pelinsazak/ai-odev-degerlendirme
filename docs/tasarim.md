@@ -161,7 +161,7 @@ CREATE TABLE not_gecmisi (
 | `GET /assignments`, `POST /submissions` | Açık (öğrenci tarafı) |
 | `POST /submissions/{id}/evaluate`, `GET /submissions/{id}/result`, `*/appeals` | Öğrenci **erişim kodu** (`X-Erisim-Kodu`) |
 | `POST /assignments` | Hoca (JWT) |
-| `GET /teacher/...` (teslimler, itiraz geçmişi, bekleyen itirazlar, export) | Hoca (JWT) + **ödevin sahibi** (aksi 403) |
+| `GET /teacher/...` (teslimler, ödev inceleme, itiraz geçmişi, bekleyen itirazlar, export) | Hoca (JWT) + **ödevin sahibi** (aksi 403) |
 | `POST /teacher/evaluations/{id}/itiraz-karar`, `.../puan-duzelt` | Hoca (JWT) + sahip |
 | `POST /teacher/submissions/{id}/kesinlestir`, `POST /teacher/assignments/{id}/kesinlestir`, `DELETE /teacher/submissions/{id}` | Hoca (JWT) + sahip |
 | `POST /auth/login`, `GET /auth/me` | Açık (girişin kendisi) |

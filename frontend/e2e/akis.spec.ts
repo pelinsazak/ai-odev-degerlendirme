@@ -81,6 +81,21 @@ test("yukleme, puanlama, itiraz, hoca karari ve disa aktarma", async ({ page }) 
   await page.getByRole("button", { name: "Önerilen puanı onayla" }).click();
   const satir = page.getByRole("row", { name: /100100100/ }).first();
   await expect(satir.getByText("18/20")).toBeVisible();
+
+  // Hoca odevi inceler ve indirir
+  await satir.getByRole("button", { name: "İncele" }).click();
+  await expect(page.getByText("Bellekteki bir alandir.").first()).toBeVisible();
+  await expect(page.getByText("Sahte geri bildirim.")).toHaveCount(2);
+  await expect(page.getByText("Yapay zekânın ilk puanı: 5 (sonradan 8 oldu)")).toBeVisible();
+  for (const [ad, imza] of [["PDF indir", "%PDF"], ["Excel indir", "PK"]]) {
+    const inen = page.waitForEvent("download");
+    await page.getByRole("button", { name: ad }).click();
+    const dosya = await inen;
+    expect(dosya.suggestedFilename()).toContain("inceleme_100100100.");
+    expect((await readFile(await dosya.path())).subarray(0, imza.length).toString()).toBe(imza);
+  }
+  await page.getByRole("button", { name: "Listeye dön" }).click();
+
   await satir.getByRole("button", { name: "Kesinleştir" }).click();
   await expect(satir.getByText("kesinleşti")).toBeVisible();
 
